@@ -65,7 +65,7 @@ function renderBoxes(step: VisualizationStep, currentStep: number) {
   const count = step.array.length;
   const elementSize = count > 20 ? 64 : count > 12 ? 76 : 96;
   return (
-    <div className="relative min-h-[300px] overflow-x-auto rounded-2xl border border-slate-200 bg-slate-50/60 p-6 dark:border-slate-800 dark:bg-slate-950/60">
+    <div className="relative min-h-[300px] overflow-x-auto rounded-2xl border border-slate-200 bg-slate-50/60 p-6 dark:border-[var(--border)] dark:bg-[var(--canvas)]">
       <div className="mx-auto flex min-w-max items-center justify-center gap-3" style={{ width: "max-content" }}>
       {step.array.map((value, index) => (
         <motion.div
@@ -328,7 +328,7 @@ export const VisualizationCanvas = ({
           ];
 
   return (
-    <section data-visualization-canvas className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
+    <section data-visualization-canvas className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-[var(--border)] dark:bg-[var(--surface)]">
       <div className="border-b border-slate-200/70 p-6 dark:border-slate-800">
         <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
           <div>
@@ -397,7 +397,7 @@ export const VisualizationCanvas = ({
       </div>
 
       <div className="relative overflow-hidden p-6">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(56,189,248,0.14),_transparent_35%),radial-gradient(circle_at_bottom,_rgba(251,146,60,0.12),_transparent_30%)]" />
+        <div className="pointer-events-none absolute inset-0 opacity-0 dark:opacity-100 dark:[background-image:radial-gradient(#2A2A3C_1px,transparent_1px)] dark:[background-size:18px_18px]" />
         {(step.renderMode === "tree" || step.renderMode === "graph") && (
           <div className="mb-3 flex justify-end gap-2">
             <button type="button" aria-label="Zoom out" onClick={() => setZoom((value) => Math.max(0.6, value - 0.2))} className="flex size-9 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700"><Minus className="size-4" /></button>

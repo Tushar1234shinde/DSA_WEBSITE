@@ -1,6 +1,16 @@
 # DSA Visualizer Lab - Project Progress
 
 ## Completed
+- Fixed theme ownership and synchronization: `ThemeContext` is now the sole live
+  theme controller, with `dsa-theme` as its only synchronization key. Learning
+  progress no longer writes theme updates back into storage, preventing the
+  progress/theme restoration feedback loop. The document applies the saved
+  (or dark default) class before React loads to prevent startup flashes.
+- Added permanent ThemeProvider regression coverage for fresh storage, saved
+  preferences, intentional toggles, and cross-tab storage events.
+- Refreshed dark-mode foundation tokens and the core Navbar, Sidebar,
+  Visualizer canvas, and playback controls with the midnight/violet/cyan
+  workspace palette.
 - Added production-oriented light and dark visual design
 - Added a full-width input playground with validation, random/reset actions, target input for search algorithms, and array-size control
 - Fixed binary, linear, and jump search target handling
@@ -62,6 +72,9 @@
   - Updated README and created Phase 8 production-readiness reporting
 
 ## Verification
+- Theme regression verification: `npx tsc --noEmit` passed; `npm run test:run`
+  passed 9 files / 63 tests including idle, saved-theme, intentional-toggle, and
+  cross-tab ThemeProvider cases; `npm run build` passed.
 - `npm run build`: passed
 - `npx tsc --noEmit`: passed
 - Direct storage assertions passed for read/write, all eight categories, three-day streak calculation and version 1-to-2 migration.

@@ -27,7 +27,7 @@ const ComparisonWorkspace = lazy(() => import("./components/ComparisonWorkspace"
 const ProgressDashboard = lazy(() => import("./components/ProgressDashboard").then((module) => ({ default: module.ProgressDashboard })));
 
 function AppContent() {
-  const { theme, toggleTheme } = useTheme();
+  const { setTheme } = useTheme();
   const learning = useLearningProgress();
   const savedSession = learning.progress.lastSession;
   const [selectedAlgorithm, setSelectedAlgorithm] = useState<string>(savedSession?.algorithm ?? learning.progress.preferences.lastAlgorithm ?? "Bubble Sort");
@@ -171,16 +171,14 @@ function AppContent() {
       sidebarCollapsed: leftCollapsed,
       detailsCollapsed: rightCollapsed,
       lastAlgorithm: selectedAlgorithm,
-      theme,
     });
-  }, [speed, leftCollapsed, rightCollapsed, selectedAlgorithm, theme]);
+  }, [speed, leftCollapsed, rightCollapsed, selectedAlgorithm]);
 
   useEffect(() => {
     const preferences = learning.progress.preferences;
     setSpeed(preferences.speed);
     setLeftCollapsed(preferences.sidebarCollapsed);
     setRightCollapsed(preferences.detailsCollapsed);
-    if (preferences.theme !== theme) toggleTheme();
     localStorage.setItem("dsa-code-language", preferences.language);
     localStorage.setItem("dsa-code-font-size", String(preferences.codeFontSize));
   }, [learning.progress.preferences]);
@@ -260,10 +258,14 @@ function AppContent() {
     setLeftCollapsed(false);
     setRightCollapsed(false);
     setSelectedAlgorithm("Bubble Sort");
-    if (theme !== "light") toggleTheme();
+    setTheme("dark");
     localStorage.setItem("dsa-code-language", "Pseudocode");
     localStorage.setItem("dsa-code-font-size", "12");
     window.dispatchEvent(new CustomEvent("dsa-code-preference", { detail: { language: "Pseudocode", codeFontSize: 12 } }));
+  };
+  const importProgress = (raw: string) => {
+    const imported = learning.importProgress(raw);
+    setTheme(imported.preferences.theme);
   };
   const markStep = (action: () => void) => {
     setSessionTouched(true);
@@ -287,13 +289,13 @@ function AppContent() {
   };
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#F8FAFC] text-slate-900 transition-colors dark:bg-[#080D19] dark:text-slate-100">
+    <div className="min-h-screen overflow-x-hidden bg-background text-foreground">
       {achievementNotice && <div role="status" className="fixed right-4 top-20 z-50 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800 shadow-lg dark:border-amber-500/30 dark:bg-slate-900 dark:text-amber-300">{achievementNotice}</div>}
       <a href="#main-content" className="sr-only z-[100] rounded-lg bg-blue-700 px-4 py-3 text-sm font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
         Skip to main content
       </a>
       <Navbar searchQuery={searchQuery} onSearchChange={setSearchQuery} />
-      <div className="border-b border-slate-200 bg-white px-4 dark:border-slate-800 dark:bg-slate-950">
+      <div className="border-b border-slate-200 bg-white px-4 dark:border-[var(--border)] dark:bg-[var(--sidebar)]">
         <div className="mx-auto flex max-w-[1200px] gap-1">
           {(["Visualizer", "Compare", "Progress"] as const).map((mode) => (
             <button
@@ -301,7 +303,7 @@ function AppContent() {
               type="button"
               onClick={() => changeWorkspace(mode)}
               aria-pressed={workspaceMode === mode}
-              className={`border-b-2 px-4 py-3 text-sm font-semibold ${workspaceMode === mode ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500"}`}
+              className={`border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${workspaceMode === mode ? "border-violet-500 text-violet-300" : "border-transparent text-slate-500 hover:text-slate-300"}`}
             >
               {mode === "Compare" ? "Compare Algorithms" : mode === "Progress" ? "My Progress" : "Visualizer"}
             </button>
@@ -320,14 +322,14 @@ function AppContent() {
 
         <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 p-3 md:p-5 xl:p-6">
           {workspaceMode === "Progress" ? (
-            <Suspense fallback={<div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-950" role="status">Loading progress dashboard...</div>}>
+            <Suspense fallback={<div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-[var(--border)] dark:bg-[var(--surface)]" role="status">Loading progress dashboard...</div>}>
               <ProgressDashboard
                 progress={learning.progress}
                 stats={learning.stats}
                 storageError={learning.storageError}
                 onResume={resumeAlgorithm}
                 onRemoveBookmark={learning.toggleBookmark}
-                onImport={learning.importProgress}
+                onImport={importProgress}
                 onResetProgress={learning.resetProgress}
                 onResetPreferences={restoreDefaultPreferences}
                 onCategoryOpen={resumeAlgorithm}
@@ -335,7 +337,7 @@ function AppContent() {
             </Suspense>
           ) : workspaceMode === "Compare" ? (
             <div className="mx-auto max-w-[1500px]">
-              <Suspense fallback={<div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-950" role="status">Loading comparison workspace...</div>}>
+              <Suspense fallback={<div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-[var(--border)] dark:bg-[var(--surface)]" role="status">Loading comparison workspace...</div>}>
                 <ComparisonWorkspace />
               </Suspense>
             </div>
@@ -376,7 +378,7 @@ function AppContent() {
               onToggleBookmark={() => learning.toggleBookmark(selectedAlgorithm)}
             />
 
-            <section className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-3 xl:grid-cols-6 dark:border-slate-800 dark:bg-slate-950">
+            <section className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-3 xl:grid-cols-6 dark:border-[var(--border)] dark:bg-[var(--surface)]">
               {[
                 ["Step", `${currentStep + 1}/${steps.length}`],
                 ["Progress", `${steps.length > 1 ? Math.round((currentStep / (steps.length - 1)) * 100) : 0}%`],
@@ -386,7 +388,7 @@ function AppContent() {
                 ["Visited", activeStep?.visited ?? 0],
                 ["Recursion", activeStep?.recursionDepth ?? 0],
               ].map(([label, value]) => (
-                <div key={label} className="rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-900">
+                <div key={label} className="rounded-xl bg-slate-50 px-3 py-2 dark:bg-[var(--surface-elevated)]">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">{label}</p>
                   <p className="mt-1 font-mono text-sm font-semibold text-slate-800 dark:text-slate-100">{value}</p>
                 </div>

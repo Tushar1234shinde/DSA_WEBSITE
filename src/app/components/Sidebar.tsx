@@ -50,14 +50,14 @@ export const Sidebar = ({
   };
 
   return (
-    <aside className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950 lg:w-[18%] lg:min-w-[220px] lg:border-b-0 lg:border-r">
+    <aside className="border-b border-slate-200 bg-white dark:border-[var(--border)] dark:bg-[var(--sidebar)] lg:w-[18%] lg:min-w-[220px] lg:border-b-0 lg:border-r">
       <ScrollArea className="h-[calc(100vh-12rem)] lg:h-[calc(100vh-4rem)]">
         <div className="p-3">
           {filteredCategories.map((category) => {
             const isExpanded = expandedCategories.includes(category.name);
 
             return (
-              <section key={category.name} className="mb-3 rounded-3xl border border-white/40 bg-white/70 p-2 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
+              <section key={category.name} className="mb-3 rounded-xl border border-white/40 bg-white/70 p-2 shadow-sm dark:border-[var(--border)] dark:bg-[var(--surface)]">
                 <button
                   type="button"
                   onClick={() => toggleCategory(category.name)}
@@ -90,11 +90,11 @@ export const Sidebar = ({
                           key={item}
                           className={`group relative flex w-full items-center gap-2 overflow-hidden rounded-2xl border px-3 py-2 text-left transition ${
                             isActive
-                              ? "border-sky-300 bg-gradient-to-r from-sky-500 to-cyan-500 text-white shadow-lg shadow-sky-500/20"
-                              : "border-transparent bg-slate-50 text-slate-700 hover:border-slate-200 hover:bg-white dark:bg-slate-950 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:bg-slate-900"
+                              ? "border-violet-400/50 bg-violet-500/15 text-violet-950 dark:text-violet-100"
+                              : "border-transparent bg-slate-50 text-slate-700 hover:border-slate-200 hover:bg-white dark:bg-[var(--canvas)] dark:text-slate-300 dark:hover:border-[var(--border-hover)] dark:hover:bg-[var(--surface-hover)]"
                           }`}
                         >
-                          <div className="absolute inset-y-0 left-0 w-1 bg-orange-400 opacity-0 transition group-hover:opacity-100" />
+                          <div className={`absolute inset-y-0 left-0 w-1 bg-violet-400 transition-opacity ${isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`} />
                           <button type="button" onClick={() => onSelectAlgorithm(item)} className="flex min-w-0 flex-1 items-center justify-between gap-3 py-1 text-left">
                             <span className="text-sm font-medium">{item}</span>
                             <span

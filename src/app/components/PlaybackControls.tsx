@@ -34,7 +34,7 @@ export const PlaybackControls = ({
   const progress = totalSteps > 1 ? (currentStep / (totalSteps - 1)) * 100 : 0;
 
   return (
-    <section className="rounded-[2rem] border border-white/40 bg-white/75 p-6 shadow-xl shadow-slate-200/40 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/70 dark:shadow-none">
+    <section className="rounded-2xl border border-white/40 bg-white/75 p-6 shadow-xl shadow-slate-200/40 backdrop-blur-xl dark:border-[var(--border)] dark:bg-[var(--surface)] dark:shadow-none">
       <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-3">
           {onFirst && (
@@ -69,7 +69,7 @@ export const PlaybackControls = ({
             size="icon"
             onClick={onPlayPause}
             aria-label={isPlaying ? "Pause playback" : "Play playback"}
-            className="size-12 rounded-2xl bg-gradient-to-r from-sky-500 via-cyan-500 to-orange-400 text-white hover:from-sky-600 hover:via-cyan-600 hover:to-orange-500"
+            className="size-12 rounded-xl bg-violet-600 text-white hover:bg-violet-700"
           >
             {isPlaying ? <Pause className="size-4" /> : <Play className="size-4" />}
           </Button>
@@ -100,7 +100,7 @@ export const PlaybackControls = ({
             max={Math.max(0, totalSteps - 1)}
             value={currentStep}
             onChange={(event) => onSeek?.(Number(event.target.value))}
-            className="h-2 w-full accent-blue-600"
+            className="h-2 w-full accent-violet-600"
           />
         </div>
 

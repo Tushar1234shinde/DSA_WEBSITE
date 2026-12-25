@@ -1,0 +1,58 @@
+[
+  {
+    "name": "fresh",
+    "initial": {
+      "className": "dark",
+      "theme": null,
+      "background": "rgb(9, 9, 15)"
+    },
+    "unattendedMutations": []
+  },
+  {
+    "name": "saved-dark",
+    "initial": {
+      "className": "dark",
+      "theme": null,
+      "background": "rgb(9, 9, 15)"
+    },
+    "unattendedMutations": []
+  },
+  {
+    "name": "saved-light",
+    "initial": {
+      "className": "light",
+      "theme": null,
+      "background": "rgb(255, 255, 255)"
+    },
+    "unattendedMutations": []
+  },
+  {
+    "name": "legacy-progress",
+    "initial": {
+      "className": "light",
+      "theme": null,
+      "background": "rgb(255, 255, 255)"
+    },
+    "unattendedMutations": []
+  },
+  {
+    "name": "reload",
+    "className": "dark",
+    "background": "rgb(9, 9, 15)"
+  },
+  {
+    "name": "workspace-switching",
+    "mutations": 0,
+    "className": "dark"
+  },
+  {
+    "name": "two-tabs",
+    "first": "light",
+    "second": "light"
+  },
+  {
+    "name": "intentional-toggle",
+    "mutations": 1,
+    "className": "light"
+  }
+]

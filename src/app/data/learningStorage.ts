@@ -71,7 +71,9 @@ export interface LearningProgress {
 }
 
 export const defaultPreferences: LearningPreferences = {
-  theme: "light",
+  // Used only when importing older progress exports. ThemeContext owns the
+  // active setting in dsa-theme, so progress synchronization cannot override it.
+  theme: "dark",
   speed: 1,
   language: "Pseudocode",
   codeFontSize: 12,

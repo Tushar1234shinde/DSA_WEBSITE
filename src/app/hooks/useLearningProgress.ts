@@ -131,6 +131,7 @@ export function useLearningProgress() {
     writeLearningProgress(imported);
     setProgress(imported);
     setStorageError("");
+    return imported;
   }, []);
 
   const stats = useMemo(() => {

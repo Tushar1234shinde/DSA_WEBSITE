@@ -24,10 +24,10 @@ export const Navbar = ({ searchQuery, onSearchChange }: NavbarProps) => {
   }, []);
 
   return (
-    <nav className="sticky top-0 z-20 border-b border-white/30 bg-white/70 px-4 py-3 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/75 md:px-6">
+    <nav className="sticky top-0 z-20 border-b border-white/30 bg-white/70 px-4 py-3 backdrop-blur-xl dark:border-[var(--border)] dark:bg-[var(--sidebar)]/95 md:px-6">
       <div className="mx-auto flex max-w-7xl items-center gap-4">
         <div className="flex items-center gap-3">
-          <div className="flex size-11 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-500 via-cyan-400 to-orange-400 text-white shadow-lg shadow-sky-500/25">
+          <div className="flex size-11 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-cyan-400 text-white shadow-lg shadow-violet-950/30">
             <BookOpenText className="size-5" />
           </div>
           <div>
@@ -48,7 +48,7 @@ export const Navbar = ({ searchQuery, onSearchChange }: NavbarProps) => {
             value={searchQuery}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Search algorithms or categories"
-            className="h-11 rounded-2xl border-white/60 bg-white/75 pl-10 shadow-sm dark:border-slate-700 dark:bg-slate-900/80"
+            className="h-11 rounded-xl border-white/60 bg-white/75 pl-10 shadow-sm dark:border-[var(--border)] dark:bg-[var(--surface)]"
           />
         </div>
 
@@ -71,7 +71,7 @@ export const Navbar = ({ searchQuery, onSearchChange }: NavbarProps) => {
             size="icon"
             aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`}
             onClick={toggleTheme}
-            className="rounded-full border-white/60 bg-white/70 dark:border-slate-700 dark:bg-slate-900/80"
+            className="rounded-xl border-white/60 bg-white/70 transition-transform duration-200 hover:scale-105 dark:border-[var(--border)] dark:bg-[var(--surface)]"
           >
             {theme === "light" ? <Moon className="size-4" /> : <Sun className="size-4" />}
           </Button>
@@ -87,7 +87,7 @@ export const Navbar = ({ searchQuery, onSearchChange }: NavbarProps) => {
             value={searchQuery}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Search algorithms"
-            className="h-11 rounded-2xl border-white/60 bg-white/75 pl-10 shadow-sm dark:border-slate-700 dark:bg-slate-900/80"
+            className="h-11 rounded-xl border-white/60 bg-white/75 pl-10 shadow-sm dark:border-[var(--border)] dark:bg-[var(--surface)]"
           />
         </div>
       </div>

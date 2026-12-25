@@ -17,6 +17,23 @@
       <meta name="twitter:title" content="DSA Visualizer Lab – Learn Data Structures and Algorithms Visually" />
       <meta name="twitter:description" content="Learn algorithms with interactive visualizations and step-by-step playback." />
       <meta name="twitter:image" content="https://dsawebsite-six.vercel.app/favicon.svg" />
+      <script>
+        /* Apply the persisted setting before React's first paint. dsa-theme is
+           authoritative; learning progress is a legacy one-time fallback. */
+        (function () {
+          var theme = "dark";
+          try {
+            var saved = localStorage.getItem("dsa-theme");
+            if (saved === "light" || saved === "dark") theme = saved;
+            else {
+              var progress = JSON.parse(localStorage.getItem("dsa-learning-progress") || "null");
+              if (progress && progress.preferences && (progress.preferences.theme === "light" || progress.preferences.theme === "dark")) theme = progress.preferences.theme;
+            }
+          } catch (_) {}
+          document.documentElement.classList.add(theme);
+          document.documentElement.style.colorScheme = theme;
+        })();
+      </script>
     </head>
 
     <body>
@@ -24,4 +41,4 @@
       <script type="module" src="/src/main.tsx"></script>
     </body>
   </html>
-  
+
