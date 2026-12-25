@@ -1,21 +1,25 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface UsePlaybackOptions {
   totalSteps: number;
   initialSpeed?: number;
+  initialStep?: number;
   enabled?: boolean;
   onComplete?: () => void;
+  resetKey?: string | number;
 }
 
-export function usePlayback({ totalSteps, initialSpeed = 1, enabled = true, onComplete }: UsePlaybackOptions) {
-  const [currentStep, setCurrentStep] = useState(0);
+export function usePlayback({ totalSteps, initialSpeed = 1, initialStep = 0, enabled = true, onComplete, resetKey }: UsePlaybackOptions) {
+  const [currentStep, setCurrentStep] = useState(() => Math.max(0, Math.min(initialStep, Math.max(0, totalSteps - 1))));
   const [isPlaying, setIsPlaying] = useState(false);
   const [speed, setSpeed] = useState(initialSpeed);
+  const completionNotified = useRef(false);
 
   useEffect(() => {
-    setCurrentStep(0);
+    setCurrentStep(Math.max(0, Math.min(initialStep, Math.max(0, totalSteps - 1))));
     setIsPlaying(false);
-  }, [totalSteps]);
+    completionNotified.current = false;
+  }, [initialStep, resetKey, totalSteps]);
 
   useEffect(() => {
     if (!enabled) {
@@ -35,7 +39,6 @@ export function usePlayback({ totalSteps, initialSpeed = 1, enabled = true, onCo
     const timeout = window.setTimeout(() => {
       setCurrentStep((previous) => {
         const nextStep = Math.min(previous + 1, totalSteps - 1);
-        if (nextStep === totalSteps - 1) onComplete?.();
         return nextStep;
       });
     }, 900 / speed);
@@ -43,14 +46,29 @@ export function usePlayback({ totalSteps, initialSpeed = 1, enabled = true, onCo
     return () => window.clearTimeout(timeout);
   }, [currentStep, enabled, isPlaying, onComplete, speed, totalSteps]);
 
+  useEffect(() => {
+    if (!enabled || !isPlaying || totalSteps <= 1 || currentStep < totalSteps - 1) return;
+    setIsPlaying(false);
+    if (!completionNotified.current) {
+      completionNotified.current = true;
+      onComplete?.();
+    }
+  }, [currentStep, enabled, isPlaying, onComplete, totalSteps]);
+
   const seek = useCallback((step: number) => {
     setIsPlaying(false);
-    setCurrentStep(Math.max(0, Math.min(step, totalSteps - 1)));
+    const nextStep = Math.max(0, Math.min(step, Math.max(0, totalSteps - 1)));
+    if (nextStep < totalSteps - 1) completionNotified.current = false;
+    setCurrentStep(nextStep);
   }, [totalSteps]);
 
   const previous = useCallback(() => seek(currentStep - 1), [currentStep, seek]);
   const next = useCallback(() => {
-    if (enabled && currentStep + 1 === totalSteps - 1) onComplete?.();
+    const nextStep = Math.min(currentStep + 1, Math.max(0, totalSteps - 1));
+    if (enabled && nextStep === totalSteps - 1 && currentStep < nextStep && !completionNotified.current) {
+      completionNotified.current = true;
+      onComplete?.();
+    }
     seek(currentStep + 1);
   }, [currentStep, enabled, onComplete, seek, totalSteps]);
   const restart = useCallback(() => seek(0), [seek]);
@@ -61,6 +79,7 @@ export function usePlayback({ totalSteps, initialSpeed = 1, enabled = true, onCo
     if (!enabled) return;
     if (totalSteps <= 1) return;
     if (currentStep >= totalSteps - 1) {
+      completionNotified.current = false;
       setCurrentStep(0);
       setIsPlaying(true);
       return;
@@ -72,7 +91,7 @@ export function usePlayback({ totalSteps, initialSpeed = 1, enabled = true, onCo
     if (!enabled) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       const element = event.target as HTMLElement | null;
-      if (element?.matches("input, textarea, select, [contenteditable='true']")) return;
+      if (element?.closest("input, textarea, select, [contenteditable='true'], [role='textbox']")) return;
 
       if (event.code === "Space") {
         event.preventDefault();

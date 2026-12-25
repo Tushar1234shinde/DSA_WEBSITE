@@ -15,31 +15,58 @@ function percentDifference(a: number, b: number) {
   return `${(((b - a) / a) * 100).toFixed(1)}%`;
 }
 
+function expectedTraversal(name: string, input: number[]) {
+  if (!["Breadth-First Search", "Depth-First Search"].includes(name)) return null;
+  const nodeCount = new Set(input).size;
+  if (!nodeCount) return [];
+  const adjacency = Array.from({ length: nodeCount }, () => [] as number[]);
+  for (const [from, to] of [[0, 1], [0, 2], [1, 3], [1, 4], [2, 5], [4, 5]]) {
+    if (from >= nodeCount || to >= nodeCount) continue;
+    adjacency[from].push(to);
+    adjacency[to].push(from);
+  }
+  const pending = [0];
+  const discovered = new Set(pending);
+  const visited: number[] = [];
+  while (pending.length) {
+    const node = name === "Breadth-First Search" ? pending.shift()! : pending.pop()!;
+    visited.push(node);
+    const neighbors = name === "Depth-First Search" ? [...adjacency[node]].reverse() : adjacency[node];
+    for (const neighbor of neighbors) {
+      if (discovered.has(neighbor)) continue;
+      discovered.add(neighbor);
+      pending.push(neighbor);
+    }
+  }
+  return visited;
+}
+
 export const ComparisonReport = ({ a, b }: { a: Result; b: Result }) => {
   const finalA = a.steps[a.steps.length - 1];
   const finalB = b.steps[b.steps.length - 1];
   const dataA = algorithms.find((item) => item.name === a.name);
   const dataB = algorithms.find((item) => item.name === b.name);
 
-  let outputA: number[] = finalA?.array ?? a.input;
-  let outputB: number[] = finalB?.array ?? b.input;
+  const traversalA = expectedTraversal(a.name, a.input);
+  const traversalB = expectedTraversal(b.name, b.input);
+  let outputA: number[] = traversalA ? (finalA?.visitedIndices ?? []).map((index) => finalA?.array[index] ?? index) : finalA?.array ?? a.input;
+  let outputB: number[] = traversalB ? (finalB?.visitedIndices ?? []).map((index) => finalB?.array[index] ?? index) : finalB?.array ?? b.input;
   let validA = true;
   let validB = true;
-  const graphComparison = /Breadth-First|Depth-First|Dijkstra/.test(a.name) || /Breadth-First|Depth-First|Dijkstra/.test(b.name);
 
-  if (graphComparison) {
-    validA = true;
-    validB = true;
+  if (traversalA || traversalB) {
+    validA = traversalA !== null && JSON.stringify(finalA?.visitedIndices ?? []) === JSON.stringify(traversalA);
+    validB = traversalB !== null && JSON.stringify(finalB?.visitedIndices ?? []) === JSON.stringify(traversalB);
   } else if (!a.search && !b.search) {
     const reference = [...a.input].sort((x, y) => x - y);
     validA = outputA.length === reference.length && outputA.every((value, index) => value === reference[index]);
     validB = outputB.length === reference.length && outputB.every((value, index) => value === reference[index]);
   } else {
     const verify = (result: Result, finalStep: VisualizationStep | undefined) => {
-      if (a.target == null) return finalStep?.foundIndex == null;
-      if (finalStep?.foundIndex == null) return result.input.includes(a.target) === false;
-      const sortedIndex = finalStep.array[finalStep.foundIndex];
-      return sortedIndex === a.target;
+      if (result.target == null) return false;
+      if (finalStep?.foundIndex == null) return !result.input.includes(result.target);
+      if (!Number.isInteger(finalStep.foundIndex) || finalStep.foundIndex < 0 || finalStep.foundIndex >= finalStep.array.length) return false;
+      return finalStep.array[finalStep.foundIndex] === result.target;
     };
     validA = verify(a, finalA);
     validB = verify(b, finalB);
@@ -49,6 +76,10 @@ export const ComparisonReport = ({ a, b }: { a: Result; b: Result }) => {
     ["Comparisons", finalA?.comparisons ?? 0, finalB?.comparisons ?? 0],
     ["Swaps", finalA?.swaps ?? 0, finalB?.swaps ?? 0],
     ["Array writes", finalA?.writes ?? 0, finalB?.writes ?? 0],
+    ...(a.search ? [
+      ["Preprocess comparisons", finalA?.preprocessingComparisons ?? 0, finalB?.preprocessingComparisons ?? 0] as const,
+      ["Preprocess writes", finalA?.preprocessingWrites ?? 0, finalB?.preprocessingWrites ?? 0] as const,
+    ] : []),
   ] as const;
 
   const fewer = (x: number, y: number) => x === y ? "Tie" : x < y ? "A" : "B";
@@ -70,12 +101,14 @@ export const ComparisonReport = ({ a, b }: { a: Result; b: Result }) => {
           <p className="font-semibold">Algorithm A: {a.name}</p>
           <p className="mt-2 break-words text-slate-500">Input: [{a.input.join(", ")}]</p>
           <p className="mt-1 break-words">Output: [{outputA.join(", ") || "not found"}]</p>
+          {a.search && <p className="mt-1 text-xs text-slate-500">Target: {a.target ?? "not set"} · {finalA?.foundIndex == null ? "not found" : `index ${finalA.foundIndex}`}</p>}
           <p className="mt-1 text-xs text-slate-500">Time {dataA?.timeComplexity.average} · Space {dataA?.spaceComplexity}</p>
         </div>
         <div className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900">
           <p className="font-semibold">Algorithm B: {b.name}</p>
           <p className="mt-2 break-words text-slate-500">Input: [{b.input.join(", ")}]</p>
           <p className="mt-1 break-words">Output: [{outputB.join(", ") || "not found"}]</p>
+          {b.search && <p className="mt-1 text-xs text-slate-500">Target: {b.target ?? "not set"} · {finalB?.foundIndex == null ? "not found" : `index ${finalB.foundIndex}`}</p>}
           <p className="mt-1 text-xs text-slate-500">Time {dataB?.timeComplexity.average} · Space {dataB?.spaceComplexity}</p>
         </div>
       </div>

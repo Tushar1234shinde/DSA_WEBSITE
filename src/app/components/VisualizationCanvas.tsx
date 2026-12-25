@@ -23,6 +23,7 @@ const graphPositions = [
 
 function getNodeClasses(index: number, step: VisualizationStep) {
   const isSorted = step.sortedIndices?.includes(index);
+  const isVisited = step.visitedIndices?.includes(index);
   const isFound = step.foundIndex === index;
   const isPivot = step.pivotIndex === index;
   const isActive = step.activeIndices?.includes(index);
@@ -39,6 +40,7 @@ function getNodeClasses(index: number, step: VisualizationStep) {
   if (isFound) return "border-emerald-300 bg-gradient-to-br from-emerald-400 to-green-500 text-white shadow-lg shadow-emerald-500/25";
   if (isPivot) return "border-fuchsia-300 bg-gradient-to-br from-fuchsia-500 to-violet-500 text-white shadow-lg shadow-fuchsia-500/20";
   if (isSorted) return "border-cyan-200 bg-gradient-to-br from-cyan-400 to-sky-500 text-white shadow-lg shadow-sky-500/20";
+  if (isVisited) return "border-sky-200 bg-sky-100 text-sky-900 dark:border-sky-500/40 dark:bg-sky-500/20 dark:text-sky-100";
   if (isActive) return "border-orange-200 bg-gradient-to-br from-orange-400 to-amber-500 text-white shadow-lg shadow-orange-500/20";
   if (isCompared) return "border-yellow-200 bg-gradient-to-br from-yellow-300 to-orange-400 text-white shadow-lg shadow-yellow-500/20";
   if (isInRange) return "border-slate-300 bg-white text-slate-900 shadow-md dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100";
@@ -48,6 +50,7 @@ function getNodeClasses(index: number, step: VisualizationStep) {
 
 function getSvgNodePalette(index: number, step: VisualizationStep) {
   const isSorted = step.sortedIndices?.includes(index);
+  const isVisited = step.visitedIndices?.includes(index);
   const isFound = step.foundIndex === index;
   const isPivot = step.pivotIndex === index;
   const isActive = step.activeIndices?.includes(index);
@@ -60,6 +63,7 @@ function getSvgNodePalette(index: number, step: VisualizationStep) {
   if (isFound) return { fill: "#10b981", stroke: "#6ee7b7", text: "#ffffff" };
   if (isPivot) return { fill: "#a855f7", stroke: "#d8b4fe", text: "#ffffff" };
   if (isSorted) return { fill: "#0ea5e9", stroke: "#7dd3fc", text: "#ffffff" };
+  if (isVisited) return { fill: "#bae6fd", stroke: "#38bdf8", text: "#0c4a6e" };
   if (isActive) return { fill: "#f97316", stroke: "#fdba74", text: "#ffffff" };
   if (isCompared) return { fill: "#f59e0b", stroke: "#fde68a", text: "#ffffff" };
   if (isInRange) return { fill: "#ffffff", stroke: "#94a3b8", text: "#0f172a" };
@@ -99,6 +103,44 @@ function renderBoxes(step: VisualizationStep, currentStep: number) {
 }
 
 function renderTree(step: VisualizationStep, currentStep: number, zoom: number) {
+  if (step.treeNodes) {
+    const maxDepth = step.treeNodes.reduce((depth, node) => Math.max(depth, node.depth), 0);
+    const height = Math.max(240, (maxDepth + 1) * 92);
+    const positions = new Map<number, { x: number; y: number }>();
+    for (let depth = 0; depth <= maxDepth; depth += 1) {
+      const levelNodes = step.treeNodes.filter((node) => node.depth === depth);
+      levelNodes.forEach((node, levelIndex) => {
+        positions.set(node.id, {
+          x: ((levelIndex + 1) * 100) / (levelNodes.length + 1),
+          y: 36 + depth * 78,
+        });
+      });
+    }
+    return (
+      <div className="relative min-h-[320px] overflow-auto rounded-[1.75rem] border border-dashed border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-950/60">
+        <svg viewBox={`0 0 100 ${height}`} style={{ transform: `scale(${zoom})`, transformOrigin: "center" }} className="h-full min-h-[320px] w-full overflow-visible">
+          {step.treeNodes.map((node) => {
+            if (node.parentId === null) return null;
+            const from = positions.get(node.parentId);
+            const to = positions.get(node.id);
+            if (!from || !to) return null;
+            return <line key={`tree-edge-${node.id}`} x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke="currentColor" strokeOpacity="0.2" strokeWidth="0.6" className="text-slate-500 dark:text-slate-300" />;
+          })}
+          {step.treeNodes.map((node, index) => {
+            const position = positions.get(node.id);
+            if (!position) return null;
+            const palette = getSvgNodePalette(index, step);
+            return (
+              <g key={`tree-node-${node.id}-${currentStep}`}>
+                <motion.circle initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.35 }} cx={position.x} cy={position.y} r={18} fill={palette.fill} stroke={palette.stroke} strokeWidth="1.2" />
+                <text x={position.x} y={position.y + 2} textAnchor="middle" style={{ fill: palette.text, fontSize: "8px", fontWeight: 700 }}>{step.array[index]}</text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+    );
+  }
   const levels = Math.ceil(Math.log2(step.array.length + 1));
   const viewBoxHeight = Math.max(240, levels * 92);
   const radius = 18;

@@ -55,7 +55,11 @@ export const AlgorithmInfo = ({
   if (!algorithm) return null;
 
   const tabs: InfoTab[] = ["Overview", "Code", "Variables", "Complexity", "Interview"];
-  const questions = interviewQuestions[algorithm.name] ?? interviewQuestions.default;
+  const questions = interviewQuestions[algorithm.name] ?? [
+    { question: `What is the key invariant in ${algorithm.name}?`, answer: algorithm.description },
+    { question: "What are the best- and worst-case time costs for this variant?", answer: `Best: ${algorithm.timeComplexity.best}; worst: ${algorithm.timeComplexity.worst}. The walkthrough's variant and preprocessing assumptions are described above.` },
+    { question: "What is the auxiliary-space tradeoff?", answer: `${algorithm.spaceComplexity}. ${algorithm.advantages ?? ""} ${algorithm.disadvantages ?? ""}`.trim() },
+  ];
 
   return (
     <aside className="border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950 lg:w-[24%] lg:min-w-[280px] lg:border-t-0 lg:border-l">
@@ -134,8 +138,10 @@ export const AlgorithmInfo = ({
                 <p className="text-sm">{algorithm.spaceComplexity}</p>
               </div>
               <div className="rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-800">
-                <p><strong>Stability:</strong> {algorithm.category === "Sorting Algorithms" ? (algorithm.name === "Merge Sort" || algorithm.name === "Bubble Sort" || algorithm.name === "Insertion Sort" ? "Stable" : "Not stable") : "Not applicable"}</p>
-                <p className="mt-2"><strong>In-place:</strong> {algorithm.name === "Merge Sort" ? "No" : algorithm.category === "Sorting Algorithms" ? "Yes" : "Varies"}</p>
+                <p><strong>Stability:</strong> {algorithm.stability ?? "Not applicable"}</p>
+                <p className="mt-2"><strong>In-place:</strong> {algorithm.inPlace ?? "Varies"}</p>
+                {algorithm.advantages && <p className="mt-3"><strong>Advantages:</strong> {algorithm.advantages}</p>}
+                {algorithm.disadvantages && <p className="mt-2"><strong>Limitations:</strong> {algorithm.disadvantages}</p>}
               </div>
             </div>
           )}

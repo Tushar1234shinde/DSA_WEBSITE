@@ -30,17 +30,23 @@ function AppContent() {
   const [searchQuery, setSearchQuery] = useState("");
   const [inputData, setInputData] = useState<number[]>(savedSession?.input ?? getDefaultInput(selectedAlgorithm));
   const [steps, setSteps] = useState<VisualizationStep[]>(generateVisualizationSteps(selectedAlgorithm, inputData, savedSession?.target ?? undefined));
-  const [targetValue, setTargetValue] = useState<number | null>(savedSession?.target ?? 16);
+  const [targetValue, setTargetValue] = useState<number | null>(savedSession ? savedSession.target : 16);
   const [leftCollapsed, setLeftCollapsed] = useState(learning.progress.preferences.sidebarCollapsed);
   const [rightCollapsed, setRightCollapsed] = useState(learning.progress.preferences.detailsCollapsed);
   const [workspaceMode, setWorkspaceMode] = useState<"Visualizer" | "Compare" | "Progress">("Visualizer");
+  const [playbackCompletionVersion, setPlaybackCompletionVersion] = useState(0);
   const [achievementNotice, setAchievementNotice] = useState("");
   const seenAchievements = useRef<Set<string> | null>(null);
   const [sessionId, setSessionId] = useState(savedSession?.sessionId ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const initialSessionId = useRef(sessionId);
   const [sessionTouched, setSessionTouched] = useState(Boolean(savedSession));
   const resumePending = useRef<typeof savedSession>(null);
-  const pendingResumeStep = useRef<number | null>(savedSession ? savedSession.step : null);
-  const initializedSelection = useRef(false);
+  const [restoreStep, setRestoreStep] = useState(savedSession?.step ?? 0);
+  const skipInitialSessionSave = useRef(true);
+  const handlePlaybackComplete = useCallback(() => {
+    learning.setStatus(selectedAlgorithm, "Completed");
+    setPlaybackCompletionVersion((version) => version + 1);
+  }, [learning.setStatus, selectedAlgorithm]);
   const {
     currentStep,
     isPlaying,
@@ -56,8 +62,10 @@ function AppContent() {
   } = usePlayback({
     totalSteps: steps.length,
     initialSpeed: learning.progress.preferences.speed,
+    initialStep: restoreStep,
     enabled: workspaceMode === "Visualizer",
-    onComplete: () => learning.setStatus(selectedAlgorithm, "Completed"),
+    resetKey: `${selectedAlgorithm}:${targetValue ?? ""}:${inputData.join(",")}`,
+    onComplete: handlePlaybackComplete,
   });
 
   useActivityTracker(learning.markActivity, workspaceMode === "Visualizer");
@@ -96,16 +104,12 @@ function AppContent() {
   );
 
   useEffect(() => {
-    if (!initializedSelection.current) {
-      initializedSelection.current = true;
-      if (savedSession) return;
-    }
+    if (savedSession && selectedAlgorithm === savedSession.algorithm && sessionId === initialSessionId.current) return;
     const pending = resumePending.current;
     if (pending?.algorithm === selectedAlgorithm) {
       setInputData(pending.input);
       setTargetValue(pending.target);
       setSteps(generateVisualizationSteps(selectedAlgorithm, [...pending.input], pending.target ?? undefined));
-      pendingResumeStep.current = pending.step;
       resumePending.current = null;
       restart();
       return;
@@ -124,12 +128,6 @@ function AppContent() {
   }, [targetValue]);
 
   useEffect(() => {
-    if (pendingResumeStep.current === null) return;
-    seek(Math.min(pendingResumeStep.current, steps.length - 1));
-    pendingResumeStep.current = null;
-  }, [steps]);
-
-  useEffect(() => {
     if (isPlaying) {
       setSessionTouched(true);
       if (learning.progress.statuses[selectedAlgorithm] !== "Completed") learning.setStatus(selectedAlgorithm, "In Progress");
@@ -137,6 +135,10 @@ function AppContent() {
   }, [isPlaying]);
 
   useEffect(() => {
+    if (skipInitialSessionSave.current) {
+      skipInitialSessionSave.current = false;
+      return;
+    }
     if (!sessionTouched) return;
     learning.saveSession({
       sessionId,
@@ -181,6 +183,7 @@ function AppContent() {
 
   const handleVisualize = (data: number[]) => {
     setSessionTouched(true);
+    setRestoreStep(0);
     const normalizedData = data.length > 0 ? data : getDefaultInput(selectedAlgorithm);
     setInputData(normalizedData);
     setSteps(generateVisualizationSteps(
@@ -195,6 +198,7 @@ function AppContent() {
 
   const selectAlgorithm = (algorithm: string) => {
     setSessionTouched(true);
+    setRestoreStep(0);
     setSelectedAlgorithm(algorithm);
     setSessionId(`${Date.now()}-${Math.random().toString(36).slice(2)}`);
     learning.visitAlgorithm(algorithm);
@@ -208,15 +212,14 @@ function AppContent() {
         : savedSession;
     if (!session) return;
     setSessionTouched(true);
+    setRestoreStep(session.step);
     setWorkspaceMode("Visualizer");
     setSessionId(session.sessionId ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
     resumePending.current = session;
-    pendingResumeStep.current = session.step;
     if (selectedAlgorithm === session.algorithm) {
       setInputData([...session.input]);
       setTargetValue(session.target);
       setSteps(generateVisualizationSteps(session.algorithm, [...session.input], session.target ?? undefined));
-      seek(Math.min(session.step, steps.length - 1));
       resumePending.current = null;
     } else {
       setSelectedAlgorithm(session.algorithm);
@@ -253,6 +256,7 @@ function AppContent() {
   const handlePlay = () => markStep(togglePlayback);
   const handleTargetChange = (value: number | null) => {
     setSessionTouched(true);
+    setRestoreStep(0);
     if (learning.progress.statuses[selectedAlgorithm] !== "Completed") learning.setStatus(selectedAlgorithm, "In Progress");
     setTargetValue(value);
   };
@@ -376,7 +380,6 @@ function AppContent() {
               steps={steps}
               currentStep={currentStep}
               isPlaying={isPlaying}
-              onSeek={seek}
               onNext={next}
               onTogglePlayback={togglePlayback}
               sessionId={sessionId}
@@ -387,6 +390,7 @@ function AppContent() {
               onQuizComplete={learning.recordQuizResult}
               savedAttempts={learning.progress.quizAttempts}
               onRetry={retryQuiz}
+              playbackCompletionVersion={playbackCompletionVersion}
             />
           </div>
           )}

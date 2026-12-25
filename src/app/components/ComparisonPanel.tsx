@@ -48,7 +48,7 @@ export const ComparisonPanel = ({
       <div className="grid gap-3 px-4 pb-4 lg:grid-cols-2">
         <div>
           <p className="mb-2 text-xs font-semibold text-slate-700 dark:text-slate-300">Operation statistics</p>
-          <ComparisonStats step={step} totalSteps={steps.length} label={label} />
+          <ComparisonStats step={step} label={label} />
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">

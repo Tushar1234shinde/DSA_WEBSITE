@@ -193,19 +193,21 @@ export function streakStats(activity: Record<string, DayActivity>, now = new Dat
   let longest = 1;
   let run = 1;
   for (let index = 1; index < days.length; index += 1) {
-    const previous = new Date(`${days[index - 1]}T12:00:00`);
-    const current = new Date(`${days[index]}T12:00:00`);
-    const gap = Math.round((current.getTime() - previous.getTime()) / 86400000);
+    const previous = days[index - 1].split("-").map(Number);
+    const current = days[index].split("-").map(Number);
+    const gap = (Date.UTC(current[0], current[1] - 1, current[2]) - Date.UTC(previous[0], previous[1] - 1, previous[2])) / 86400000;
     run = gap === 1 ? run + 1 : 1;
     longest = Math.max(longest, run);
   }
   const today = localDateKey(now);
-  const yesterday = localDateKey(new Date(now.getTime() - 86400000));
+  const yesterdayDate = new Date(now);
+  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+  const yesterday = localDateKey(yesterdayDate);
   let current = 0;
-  let cursor = days.includes(today) ? now : days.includes(yesterday) ? new Date(now.getTime() - 86400000) : null;
+  let cursor = days.includes(today) ? new Date(now) : days.includes(yesterday) ? yesterdayDate : null;
   while (cursor && activity[localDateKey(cursor)]?.interactions) {
     current += 1;
-    cursor = new Date(cursor.getTime() - 86400000);
+    cursor.setDate(cursor.getDate() - 1);
   }
   return { current, longest, activeDays: days.length };
 }

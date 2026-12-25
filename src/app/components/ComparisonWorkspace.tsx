@@ -31,6 +31,11 @@ function presetData(preset: string, size: number) {
   }
 }
 
+function defaultSearchTarget(values: number[]) {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted.length ? sorted[Math.floor(sorted.length / 2)] : null;
+}
+
 export const ComparisonWorkspace = () => {
   const [algorithmA, setAlgorithmA] = useState("Bubble Sort");
   const [algorithmB, setAlgorithmB] = useState("Merge Sort");
@@ -51,14 +56,16 @@ export const ComparisonWorkspace = () => {
     const names = next === "Sorting" ? sorting : next === "Searching" ? searching : graphs;
     setAlgorithmA(names[0]);
     setAlgorithmB(names[1]);
-    setStepsA(generateVisualizationSteps(names[0], [...dataset], next === "Searching" ? (target ?? undefined) : undefined));
-    setStepsB(generateVisualizationSteps(names[1], [...dataset], next === "Searching" ? (target ?? undefined) : undefined));
+    const sharedTarget = target ?? defaultSearchTarget(dataset);
+    setStepsA(generateVisualizationSteps(names[0], [...dataset], next === "Searching" ? (sharedTarget ?? undefined) : undefined));
+    setStepsB(generateVisualizationSteps(names[1], [...dataset], next === "Searching" ? (sharedTarget ?? undefined) : undefined));
   };
 
   useEffect(() => {
     if (category !== "Searching") return;
-    setStepsA(generateVisualizationSteps(algorithmA, [...dataset], target ?? undefined));
-    setStepsB(generateVisualizationSteps(algorithmB, [...dataset], target ?? undefined));
+    const sharedTarget = target ?? defaultSearchTarget(dataset);
+    setStepsA(generateVisualizationSteps(algorithmA, [...dataset], sharedTarget ?? undefined));
+    setStepsB(generateVisualizationSteps(algorithmB, [...dataset], sharedTarget ?? undefined));
   }, [target]);
 
   const startComparison = () => {
@@ -66,9 +73,10 @@ export const ComparisonWorkspace = () => {
     if (!parsed.length || parsed.some((value) => !Number.isFinite(value))) return;
     const copyA = [...parsed];
     const copyB = [...parsed];
+    const sharedTarget = target ?? defaultSearchTarget(parsed);
     setDataset([...parsed]);
-    setStepsA(generateVisualizationSteps(algorithmA, copyA, isSearch ? (target ?? undefined) : undefined));
-    setStepsB(generateVisualizationSteps(algorithmB, copyB, isSearch ? (target ?? undefined) : undefined));
+    setStepsA(generateVisualizationSteps(algorithmA, copyA, isSearch ? (sharedTarget ?? undefined) : undefined));
+    setStepsB(generateVisualizationSteps(algorithmB, copyB, isSearch ? (sharedTarget ?? undefined) : undefined));
   };
 
   const playback = useComparisonPlayback(stepsA, stepsB);
@@ -80,7 +88,11 @@ export const ComparisonWorkspace = () => {
     { name: "Swaps", a: stepA?.swaps ?? 0, b: stepB?.swaps ?? 0 },
     { name: "Array writes", a: stepA?.writes ?? 0, b: stepB?.writes ?? 0 },
     { name: "Elements visited", a: stepA?.visited ?? 0, b: stepB?.visited ?? 0 },
-  ], [stepA, stepB]);
+    ...(isSearch ? [
+      { name: "Preprocess comparisons", a: stepA?.preprocessingComparisons ?? 0, b: stepB?.preprocessingComparisons ?? 0 },
+      { name: "Preprocess writes", a: stepA?.preprocessingWrites ?? 0, b: stepB?.preprocessingWrites ?? 0 },
+    ] : []),
+  ], [isSearch, stepA, stepB]);
 
   const applyPreset = (nextPreset: string) => {
     setPreset(nextPreset);
@@ -98,19 +110,22 @@ export const ComparisonWorkspace = () => {
     const defaults = getDefaultInput(algorithmA);
     setInputText(defaults.join(", "));
     setDataset([...defaults]);
-    setStepsA(generateVisualizationSteps(algorithmA, [...defaults], isSearch ? (target ?? undefined) : undefined));
-    setStepsB(generateVisualizationSteps(algorithmB, [...defaults], isSearch ? (target ?? undefined) : undefined));
+    const sharedTarget = target ?? defaultSearchTarget(defaults);
+    setStepsA(generateVisualizationSteps(algorithmA, [...defaults], isSearch ? (sharedTarget ?? undefined) : undefined));
+    setStepsB(generateVisualizationSteps(algorithmB, [...defaults], isSearch ? (sharedTarget ?? undefined) : undefined));
   };
 
   const changeAlgorithmA = (name: string) => {
     if (categoryFor(name) !== category) return;
     setAlgorithmA(name);
-    setStepsA(generateVisualizationSteps(name, [...dataset], category === "Searching" ? (target ?? undefined) : undefined));
+    const sharedTarget = target ?? defaultSearchTarget(dataset);
+    setStepsA(generateVisualizationSteps(name, [...dataset], category === "Searching" ? (sharedTarget ?? undefined) : undefined));
   };
   const changeAlgorithmB = (name: string) => {
     if (categoryFor(name) !== category) return;
     setAlgorithmB(name);
-    setStepsB(generateVisualizationSteps(name, [...dataset], category === "Searching" ? (target ?? undefined) : undefined));
+    const sharedTarget = target ?? defaultSearchTarget(dataset);
+    setStepsB(generateVisualizationSteps(name, [...dataset], category === "Searching" ? (sharedTarget ?? undefined) : undefined));
   };
 
   return (
@@ -170,8 +185,8 @@ export const ComparisonWorkspace = () => {
 
       <ComparisonChart nameA={algorithmA} nameB={algorithmB} metrics={metrics} />
       <ComparisonReport
-        a={{ name: algorithmA, steps: stepsA, search: isSearch, target, input: dataset }}
-        b={{ name: algorithmB, steps: stepsB, search: isSearch, target, input: dataset }}
+        a={{ name: algorithmA, steps: stepsA, search: isSearch, target: isSearch ? target ?? defaultSearchTarget(dataset) : target, input: dataset }}
+        b={{ name: algorithmB, steps: stepsB, search: isSearch, target: isSearch ? target ?? defaultSearchTarget(dataset) : target, input: dataset }}
       />
     </div>
   );

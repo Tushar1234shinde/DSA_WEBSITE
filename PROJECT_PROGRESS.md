@@ -48,6 +48,10 @@
   - Added learning-data JSON import/export, confirmed reset controls and persisted preferences
   - Integrated Predict Mode attempts with persisted session/step IDs to prevent duplicate scoring; retry creates a new quiz session
   - Added no-data states and responsive progress dashboard layout
+  - Implemented Phase 7 algorithm correctness and test audit:
+    - Audited all 26 listed topics and added deterministic sorting/search/data-structure, educational-content, playback, comparison-playback, storage, and Predict Mode tests
+    - Added explicit operation-metric deltas, fixed edge traces and educational samples, repaired operation-to-code mappings, and corrected comparison reports
+    - Fixed Strict Mode resetting restored visualization progress; saved step now survives reload and resumes paused
 
 ## Verification
 - `npm run build`: passed
@@ -55,8 +59,12 @@
 - Direct storage assertions passed for read/write, all eight categories, three-day streak calculation and version 1-to-2 migration.
 - Browser dashboard render at 375px was checked; no page-level horizontal overflow was detected.
 - Final `npx tsc --noEmit` and `npm run build` passed after the quiz persistence/retry integration.
-- Full end-to-end manual coverage of every learning dashboard workflow remains outstanding.
+- Phase 7 final verification: `npx tsc --noEmit` passed; `npm run test:run` and `npm run test:coverage` each passed all 47 tests in 7 files; overall coverage was 93.93% statements/lines, 89.89% branches and 90.76% functions.
+- Phase 7 final `npm run build` passed; Vite reports a 533.44 kB minified JavaScript chunk above its 500 kB advisory threshold.
+- Manual browser checks covered Visualizer, Compare, Predict, My Progress, search, theme, bookmark persistence, Continue Learning/session restore, shared fallback search target, and no horizontal overflow at 320x568, 375x812, 768x1024, 1366x768 and 1920x1080. The browser test origin was isolated at `127.0.0.1`.
+- Representative Bubble Sort code was executed in Python and Java; the C++ sample compiled, but Windows Application Control blocked its executable. JavaScript samples passed syntax checks for all topics and the five sorting samples executed in focused tests.
 
 ## Remaining
-- Phase 7–8 audit and any broader automated test suite (not started)
-- Full browser end-to-end coverage across import/reset, quiz retry/scoring, completion and all viewport sizes
+- Phase 8 audit/polish/deployment work is not started.
+- Browser import/export/reset confirmation, all completion paths, hidden-tab timer cleanup, cross-tab synchronization, and exhaustive per-topic/per-viewport interaction coverage remain unverified; see `ALGORITHM_AUDIT.md`.
+- Stability is source-reviewed but not identity-tested because the visualizer models numeric values only. Several linked-list, tree and graph operations remain fixed demonstrations rather than general-purpose editors.

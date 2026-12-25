@@ -10,6 +10,10 @@ export interface Algorithm {
   };
   spaceComplexity: string;
   pseudoCode: string[];
+  stability?: "Stable" | "Unstable" | "Not applicable";
+  inPlace?: "Yes" | "No" | "Varies";
+  advantages?: string;
+  disadvantages?: string;
 }
 
 export interface AlgorithmCategory {
@@ -170,13 +174,13 @@ const algorithmMap: Record<string, Algorithm> = {
     name: "Binary Search",
     category: "Searching Algorithms",
     description:
-      "Searches a sorted array by cutting the search range in half at each step.",
+      "Sorts a private copy with insertion sort, then cuts the sorted search range in half. Returned indices refer to the sorted copy.",
     timeComplexity: {
-      best: "O(1)",
-      average: "O(log n)",
-      worst: "O(log n)",
+      best: "O(n) preprocessing + O(1) search",
+      average: "O(n^2) preprocessing + O(log n) search",
+      worst: "O(n^2) preprocessing + O(log n) search",
     },
-    spaceComplexity: "O(1)",
+    spaceComplexity: "O(n) sorted copy",
     pseudoCode: [
       "left = 0, right = n - 1",
       "while left <= right",
@@ -250,29 +254,144 @@ const algorithmMap: Record<string, Algorithm> = {
 };
 
 function createFallbackAlgorithm(name: string, category: string): Algorithm {
+  const topic = topicDetails[name];
+  if (!topic) throw new Error(`Missing audited algorithm metadata for "${name}".`);
   return {
     id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
     name,
     category,
-    description:
-      "A conceptual learning card for this topic. Add custom input and walkthrough logic to extend the visualizer further.",
-    timeComplexity: {
-      best: "Varies",
-      average: "Varies",
-      worst: "Varies",
-    },
-    spaceComplexity: "Varies",
-    pseudoCode: [
-      `Understand the core idea behind ${name}`,
-      "Pick a representative example input",
-      "Trace the state changes step by step",
-      "Observe the result and time/space tradeoffs",
-    ],
+    ...topic,
   };
 }
 
+const topicDetails: Record<string, Omit<Algorithm, "id" | "name" | "category">> = {
+  "Array Traversal": {
+    description: "Reads each element of the input array once from the first index to the last.",
+    timeComplexity: { best: "O(n)", average: "O(n)", worst: "O(n)" }, spaceComplexity: "O(1)",
+    pseudoCode: ["for i = 0 to n - 1", "  visit arr[i]"], stability: "Not applicable", inPlace: "Yes",
+    advantages: "Simple and touches every element exactly once.", disadvantages: "Requires linear time regardless of the values.",
+  },
+  "Array Rotation": {
+    description: "Moves the final element to the front once, shifting the other elements one position right.",
+    timeComplexity: { best: "O(n)", average: "O(n)", worst: "O(n)" }, spaceComplexity: "O(1)",
+    pseudoCode: ["save arr[n - 1]", "shift values right", "write saved value at arr[0]"], stability: "Not applicable", inPlace: "Yes",
+    advantages: "Uses constant extra space.", disadvantages: "A one-position array implementation writes a linear number of slots.",
+  },
+  "Kadane's Algorithm": {
+    description: "Finds the maximum sum of a non-empty contiguous subarray in one pass.",
+    timeComplexity: { best: "O(n)", average: "O(n)", worst: "O(n)" }, spaceComplexity: "O(1)",
+    pseudoCode: ["current = best = arr[0]", "for each remaining value x", "  current = max(x, current + x)", "  best = max(best, current)"], stability: "Not applicable", inPlace: "Yes",
+    advantages: "Linear-time maximum-subarray result with constant auxiliary space.", disadvantages: "The empty input has no non-empty subarray and is rejected by the walkthrough.",
+  },
+  "Jump Search": {
+    description: "Searches an ascending sorted array by checking block boundaries, then linearly scans the candidate block.",
+    timeComplexity: { best: "O(n) preprocessing + O(1) search", average: "O(n^2) preprocessing + O(√n) search", worst: "O(n^2) preprocessing + O(√n) search" }, spaceComplexity: "O(n) sorted copy",
+    pseudoCode: ["sort a private copy if needed", "jump = floor(sqrt(n))", "find the first block whose end is >= target", "scan that block for target"], stability: "Not applicable", inPlace: "No",
+    advantages: "Uses fewer block checks than a linear scan on sorted data.", disadvantages: "Requires sorted input; this app sorts a private copy and reports that preprocessing separately.",
+  },
+  "Insert Node": {
+    description: "Inserts a new node after a selected node in a singly linked list by reconnecting next pointers.",
+    timeComplexity: { best: "O(1)", average: "O(n)", worst: "O(n)" }, spaceComplexity: "O(1)",
+    pseudoCode: ["find insertion predecessor", "newNode.next = current.next", "current.next = newNode"], stability: "Not applicable", inPlace: "Yes",
+    advantages: "Only a constant number of links change after locating the predecessor.", disadvantages: "Finding an indexed insertion position requires traversal.",
+  },
+  "Delete Node": {
+    description: "Removes a node from a singly linked list by connecting its predecessor to its successor.",
+    timeComplexity: { best: "O(1)", average: "O(n)", worst: "O(n)" }, spaceComplexity: "O(1)",
+    pseudoCode: ["find predecessor", "removed = current.next", "current.next = removed.next"], stability: "Not applicable", inPlace: "Yes",
+    advantages: "Constant pointer changes once the predecessor is known.", disadvantages: "The walkthrough represents links with an ordered value list rather than actual node objects.",
+  },
+  "Reverse List": {
+    description: "Reverses a singly linked list by redirecting each node's next pointer toward its predecessor.",
+    timeComplexity: { best: "O(n)", average: "O(n)", worst: "O(n)" }, spaceComplexity: "O(1)",
+    pseudoCode: ["previous = null", "while current != null", "  save next", "  current.next = previous", "  advance previous and current"], stability: "Not applicable", inPlace: "Yes",
+    advantages: "Reverses links in one pass without allocating another list.", disadvantages: "The current visual trace shows value order, not actual link arrows.",
+  },
+  "Push Operation": {
+    description: "Adds one item to the top of a stack.",
+    timeComplexity: { best: "O(1)", average: "O(1)", worst: "O(1)" }, spaceComplexity: "O(1) auxiliary",
+    pseudoCode: ["stack.push(value)", "top = stack.size - 1"], stability: "Not applicable", inPlace: "Yes",
+    advantages: "Constant-time insertion at the top.", disadvantages: "A bounded stack can overflow; the demo uses an unbounded array.",
+  },
+  "Pop Operation": {
+    description: "Removes and returns the top stack value, reporting underflow for an empty stack.",
+    timeComplexity: { best: "O(1)", average: "O(1)", worst: "O(1)" }, spaceComplexity: "O(1) auxiliary",
+    pseudoCode: ["if stack is empty, report underflow", "return stack.pop()"], stability: "Not applicable", inPlace: "Yes",
+    advantages: "Constant-time removal from the top.", disadvantages: "The value is unavailable after it is popped.",
+  },
+  "Stack Applications": {
+    description: "Uses a last-in-first-out helper stack to reverse the input values.",
+    timeComplexity: { best: "O(n)", average: "O(n)", worst: "O(n)" }, spaceComplexity: "O(n)",
+    pseudoCode: ["push every input value", "pop values into output", "return output"], stability: "Not applicable", inPlace: "No",
+    advantages: "Demonstrates LIFO ordering with a simple reversal.", disadvantages: "Uses an auxiliary stack proportional to the input.",
+  },
+  Enqueue: {
+    description: "Adds an element at the rear of a queue; the demo uses array append.",
+    timeComplexity: { best: "O(1)", average: "O(1) amortized", worst: "O(n) resize" }, spaceComplexity: "O(1) auxiliary",
+    pseudoCode: ["queue.append(value)", "rear = rear + 1"], stability: "Not applicable", inPlace: "Yes",
+    advantages: "Preserves FIFO ordering and appends at the rear.", disadvantages: "Array growth may occasionally resize the backing storage.",
+  },
+  Dequeue: {
+    description: "Removes the front element; this walkthrough uses array shift, which moves the remaining values.",
+    timeComplexity: { best: "O(n)", average: "O(n)", worst: "O(n)" }, spaceComplexity: "O(1) auxiliary",
+    pseudoCode: ["if queue is empty, report underflow", "value = queue[0]", "shift remaining values left"], stability: "Not applicable", inPlace: "Yes",
+    advantages: "Clearly demonstrates FIFO removal.", disadvantages: "Array shift is linear; a ring buffer or linked queue gives constant-time removal.",
+  },
+  "Circular Queue": {
+    description: "Demonstrates front-to-rear wraparound; the current visualization rotates the value array rather than modeling fixed-capacity indices.",
+    timeComplexity: { best: "O(n)", average: "O(n)", worst: "O(n)" }, spaceComplexity: "O(1)",
+    pseudoCode: ["remove the front value", "append it at the rear", "preserve order through wraparound"], stability: "Not applicable", inPlace: "Yes",
+    advantages: "Makes wraparound behavior visible.", disadvantages: "This is an explanatory rotation, not a capacity-aware ring-buffer execution.",
+  },
+  "Binary Tree Traversal": {
+    description: "Performs preorder traversal of the array-backed binary tree: root, left subtree, then right subtree.",
+    timeComplexity: { best: "O(n)", average: "O(n)", worst: "O(n)" }, spaceComplexity: "O(h) recursion",
+    pseudoCode: ["preorder(node)", "  if node is null, return", "  visit node", "  preorder(left)", "  preorder(right)"], stability: "Not applicable", inPlace: "No",
+    advantages: "Visits every node once in a deterministic root-left-right order.", disadvantages: "Recursive call space grows with tree height.",
+  },
+  "BST Insert": {
+    description: "Builds a BST from input keys, ignores duplicate keys, then inserts the demonstration value 9.",
+    timeComplexity: { best: "O(log n)", average: "O(n log n) build plus O(log n) insert", worst: "O(n^2) build plus O(n) insert" }, spaceComplexity: "O(n) tree storage",
+    pseudoCode: ["build BST from input keys; ignore duplicates", "compare 9 at each node", "insert at the first missing child"], stability: "Not applicable", inPlace: "No",
+    advantages: "Shows ordered search paths and insertion placement.", disadvantages: "Unbalanced input can make the tree and operation path linear.",
+  },
+  "BST Search": {
+    description: "Builds a BST from input keys, then follows one child per comparison to find the selected target.",
+    timeComplexity: { best: "O(1)", average: "O(log n)", worst: "O(n)" }, spaceComplexity: "O(n) tree storage",
+    pseudoCode: ["build BST from input keys; ignore duplicates", "while node exists", "  return if node.value == target", "  choose left or right child"], stability: "Not applicable", inPlace: "No",
+    advantages: "Uses the BST ordering invariant to prune one subtree per comparison.", disadvantages: "An unbalanced BST degrades to linear search.",
+  },
+  "Dijkstra's Algorithm": {
+    description: "Computes non-negative shortest-path distances with a linear minimum-distance scan and a fixed weighted graph.",
+    timeComplexity: { best: "O(V^2 + E)", average: "O(V^2 + E)", worst: "O(V^2 + E)" }, spaceComplexity: "O(V + E)",
+    pseudoCode: ["distance[start] = 0", "select unvisited node with minimum distance", "relax each outgoing edge", "stop when no finite unvisited distance remains"], stability: "Not applicable", inPlace: "No",
+    advantages: "Finds shortest paths for all reachable vertices with non-negative weights.", disadvantages: "The visual graph uses fixed edges and weights and does not support custom graph editing.",
+  },
+};
+
 export const algorithms: Algorithm[] = algorithmCategories.flatMap((category) =>
   category.items.map(
-    (item) => algorithmMap[item] ?? createFallbackAlgorithm(item, category.name),
+    (item) => {
+      const algorithm = algorithmMap[item] ?? createFallbackAlgorithm(item, category.name);
+      if (algorithm.category === "Sorting Algorithms") {
+        return {
+          ...algorithm,
+          stability: ["Bubble Sort", "Insertion Sort", "Merge Sort"].includes(item) ? "Stable" : "Unstable",
+          inPlace: item === "Merge Sort" ? "No" : "Yes",
+          advantages: item === "Merge Sort" ? "Predictable O(n log n) time and stable output." : "Requires only constant auxiliary array storage.",
+          disadvantages: item === "Quick Sort" ? "Last-element pivot can cause O(n^2) work on ordered inputs." : "The quadratic-time algorithms scale poorly for large arrays.",
+        };
+      }
+      if (algorithm.category === "Searching Algorithms") {
+        return {
+          ...algorithm,
+          stability: "Not applicable",
+          inPlace: item === "Linear Search" ? "Yes" : "No",
+          advantages: "Returns a matching index or an explicit not-found result.",
+          disadvantages: item === "Linear Search" ? "May inspect every item." : "This visualizer sorts a private copy first; preprocessing is reported separately.",
+        };
+      }
+      return algorithm;
+    },
   ),
 );

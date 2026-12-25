@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Brain, RotateCcw, SkipForward, Trophy, X } from "lucide-react";
 import { type VisualizationStep } from "../data/visualization";
 import { type QuizAttempt } from "../data/learningStorage";
+import { createPredictionQuestion } from "../data/predictQuestions";
 
 interface LearningModeProps {
   algorithm: string;
   steps: VisualizationStep[];
   currentStep: number;
   isPlaying: boolean;
-  onSeek: (step: number) => void;
   onNext: () => void;
   onTogglePlayback: () => void;
   sessionId: string;
@@ -19,6 +19,7 @@ interface LearningModeProps {
   onQuizComplete: (correct: number, bestStreak: number) => void;
   savedAttempts: QuizAttempt[];
   onRetry: () => void;
+  playbackCompletionVersion: number;
 }
 
 function scoreFromAttempts(attempts: QuizAttempt[]): Score {
@@ -50,80 +51,11 @@ interface Score {
   bestStreak: number;
 }
 
-interface Question {
-  prompt: string;
-  options: string[];
-  correctIndex: number;
-  explanation: string;
-}
-
-function makeQuestion(algorithm: string, step: VisualizationStep): Question | null {
-  const operation = step.operationId ?? "step";
-  if (!["compare", "swap", "pivot", "merge", "visit", "insert", "delete", "push", "pop", "enqueue", "dequeue"].includes(operation)) return null;
-
-  if (algorithm === "Bubble Sort" && step.comparedIndices?.length === 2) {
-    const [left, right] = step.comparedIndices;
-    const leftValue = step.array[left];
-    const rightValue = step.array[right];
-    const shouldSwap = leftValue > rightValue;
-    const choices = shouldSwap
-      ? [`Swap ${leftValue} and ${rightValue}`, `Leave ${leftValue} and ${rightValue} unchanged`, `Move ${leftValue} to the front`, `Skip the remaining comparisons`]
-      : [`Leave ${leftValue} and ${rightValue} unchanged`, `Swap ${leftValue} and ${rightValue}`, `Move ${rightValue} to the front`, `Stop Bubble Sort now`];
-    const correctIndex = choices.findIndex((choice) => choice === (shouldSwap ? `Swap ${leftValue} and ${rightValue}` : `Leave ${leftValue} and ${rightValue} unchanged`));
-    return {
-      prompt: `Array currently contains ${step.array.join(", ")}. What should Bubble Sort do next?`,
-      options: choices,
-      correctIndex,
-      explanation: shouldSwap
-        ? `${leftValue} is greater than ${rightValue}, so swapping moves the larger value toward the end.`
-        : `${leftValue} is not greater than ${rightValue}, so leaving this pair unchanged preserves the pass order.`,
-    };
-  }
-
-  if (algorithm === "Binary Search" && step.midIndex != null) {
-    const midValue = step.array[step.midIndex];
-    const target = Number(step.message.match(/target\s+(-?\d+)/i)?.[1] ?? midValue);
-    const shouldGoRight = midValue < target;
-    const choices = midValue === target
-      ? ["Return mid as the result", "Move low to mid + 1", "Move high to mid - 1", "Search again from index 0"]
-      : shouldGoRight
-        ? ["Move low to mid + 1", "Move high to mid - 1", "Return mid as the result", "Search again from index 0"]
-        : ["Move high to mid - 1", "Move low to mid + 1", "Return mid as the result", "Randomize the array"];
-    const correctIndex = 0;
-    return {
-      prompt: `With mid = ${step.midIndex}, arr[mid] = ${midValue}, and target = ${target}, what happens next?`,
-      options: choices,
-      correctIndex,
-      explanation: midValue === target
-        ? `${midValue} equals target ${target}, so the search found the target at mid.`
-        : shouldGoRight
-          ? `${midValue} is smaller than target ${target}, so low must move to mid + 1.`
-          : `${midValue} is larger than target ${target}, so high must move to mid - 1.`,
-    };
-  }
-
-  const active = step.activeIndices?.[0];
-  const choices = [
-    `Continue the current ${algorithm} operation`,
-    "Restart the entire algorithm",
-    "Eliminate all remaining elements",
-    "Complete without another state change",
-  ];
-  const correctIndex = 0;
-  return {
-    prompt: `${step.message} What is the next meaningful action?`,
-    options: choices,
-    correctIndex,
-    explanation: `The current state advances ${algorithm} by continuing ${operation.replace("-", " ")}${active != null ? ` at index ${active}` : ""}.`,
-  };
-}
-
 export const LearningMode = ({
   algorithm,
   steps,
   currentStep,
   isPlaying,
-  onSeek,
   onNext,
   onTogglePlayback,
   sessionId,
@@ -134,6 +66,7 @@ export const LearningMode = ({
   onQuizComplete,
   savedAttempts,
   onRetry,
+  playbackCompletionVersion,
 }: LearningModeProps) => {
   const [mode, setMode] = useState<"Watch" | "Predict">(preferredMode);
   const sessionAttempts = savedAttempts.filter((attempt) => attempt.id.startsWith(`${sessionId}:`));
@@ -143,9 +76,13 @@ export const LearningMode = ({
   const [mistakes, setMistakes] = useState<string[]>([]);
   const scoredSteps = useRef(new Set<number>(sessionAttempts.map((attempt) => Number(attempt.id.slice(attempt.id.lastIndexOf(":") + 1)))));
   const resultsRecorded = useRef(false);
+  const observedCompletionVersion = useRef(playbackCompletionVersion);
 
   const step = steps[currentStep] ?? null;
-  const question = useMemo(() => mode === "Predict" && step ? makeQuestion(algorithm, step) : null, [algorithm, mode, step]);
+  const question = useMemo(
+    () => mode === "Predict" && step ? createPredictionQuestion(algorithm, step, sessionId, currentStep) : null,
+    [algorithm, currentStep, mode, sessionId, step],
+  );
 
   useEffect(() => {
     if (mode === "Predict" && isPlaying && question && !scoredSteps.current.has(currentStep) && answeredIndex === null) {
@@ -154,14 +91,18 @@ export const LearningMode = ({
   }, [answeredIndex, currentStep, isPlaying, mode, onTogglePlayback, question]);
 
   useEffect(() => {
-    if (currentStep === steps.length - 1 && mode === "Predict" && score.attempted > 0 && !showResults) {
+    if (!showResults || resultsRecorded.current) return;
+    resultsRecorded.current = true;
+    onQuizComplete(score.correct, score.bestStreak);
+  }, [onQuizComplete, score.bestStreak, score.correct, showResults]);
+
+  useEffect(() => {
+    if (observedCompletionVersion.current === playbackCompletionVersion) return;
+    observedCompletionVersion.current = playbackCompletionVersion;
+    if (mode === "Predict" && score.attempted > 0) {
       setShowResults(true);
-      if (!resultsRecorded.current) {
-        resultsRecorded.current = true;
-        onQuizComplete(score.correct, score.bestStreak);
-      }
     }
-  }, [currentStep, mode, onQuizComplete, score.attempted, score.bestStreak, score.correct, showResults, steps.length]);
+  }, [mode, playbackCompletionVersion, score.attempted]);
 
   useEffect(() => {
     const attempts = savedAttempts.filter((attempt) => attempt.id.startsWith(`${sessionId}:`));
@@ -217,17 +158,28 @@ export const LearningMode = ({
       setMistakes((previous) => [...previous, `Skipped: ${question.explanation}`]);
     }
     setAnsweredIndex(null);
+    const nextIsLast = currentStep + 1 >= steps.length - 1;
     onNext();
-    window.setTimeout(onTogglePlayback, 0);
+    if (nextIsLast) {
+      setShowResults(true);
+      return;
+    }
+    onTogglePlayback();
   };
 
   const resume = () => {
     setAnsweredIndex(null);
+    const nextIsLast = currentStep + 1 >= steps.length - 1;
     onNext();
-    window.setTimeout(onTogglePlayback, 0);
+    if (nextIsLast) {
+      setShowResults(true);
+      return;
+    }
+    onTogglePlayback();
   };
 
-  const accuracy = score.attempted ? Math.round((score.correct / score.attempted) * 100) : 0;
+  const answered = score.correct + score.incorrect;
+  const accuracy = answered ? Math.round((score.correct / answered) * 100) : 0;
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
@@ -249,6 +201,12 @@ export const LearningMode = ({
             <div key={label} className="rounded-lg bg-slate-50 px-2 py-2 text-slate-500 dark:bg-slate-900"><span className="block text-[9px] uppercase">{label}</span><strong className="text-sm text-slate-900 dark:text-slate-100">{value}</strong></div>
           ))}
         </div>
+      )}
+
+      {mode === "Predict" && !question && !showResults && (
+        <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-900 dark:text-slate-300">
+          Predict questions are currently supported for Bubble Sort and Binary Search. Select one of these algorithms to practice prediction.
+        </p>
       )}
 
       {mode === "Predict" && question && answeredIndex === null && (
@@ -285,7 +243,7 @@ export const LearningMode = ({
             {mistakes.length > 0 && <div className="mt-4 max-h-32 overflow-y-auto rounded-xl border border-slate-200 p-3 dark:border-slate-800"><p className="text-xs font-semibold uppercase text-slate-500">Review</p>{mistakes.map((mistake, index) => <p key={index} className="mt-2 text-sm text-slate-600 dark:text-slate-400">{mistake}</p>)}</div>}
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={() => setShowResults(false)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm dark:border-slate-700">Return to visualization</button>
-              <button type="button" onClick={() => { setMistakes([]); setShowResults(false); resultsRecorded.current = false; onRetry(); onSeek(0); }} className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white"><RotateCcw className="size-4" />Retry</button>
+              <button type="button" onClick={() => { setMistakes([]); setShowResults(false); resultsRecorded.current = false; onRetry(); }} className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white"><RotateCcw className="size-4" />Retry</button>
             </div>
           </div>
         </div>

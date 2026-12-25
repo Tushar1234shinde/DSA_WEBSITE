@@ -46,6 +46,7 @@ export const PlaybackControls = ({
             variant="outline"
             size="icon"
             onClick={onReset}
+            aria-label="Restart visualization"
             className="size-11 rounded-2xl border-slate-200 dark:border-slate-700"
           >
             <RotateCcw className="size-4" />
@@ -54,6 +55,7 @@ export const PlaybackControls = ({
             variant="outline"
             size="icon"
             onClick={onPrevious}
+            aria-label="Previous step"
             className="size-11 rounded-2xl border-slate-200 dark:border-slate-700"
           >
             <SkipBack className="size-4" />
@@ -66,6 +68,7 @@ export const PlaybackControls = ({
           <Button
             size="icon"
             onClick={onPlayPause}
+            aria-label={isPlaying ? "Pause playback" : "Play playback"}
             className="size-12 rounded-2xl bg-gradient-to-r from-sky-500 via-cyan-500 to-orange-400 text-white hover:from-sky-600 hover:via-cyan-600 hover:to-orange-500"
           >
             {isPlaying ? <Pause className="size-4" /> : <Play className="size-4" />}
@@ -74,6 +77,7 @@ export const PlaybackControls = ({
             variant="outline"
             size="icon"
             onClick={onNext}
+            aria-label="Next step"
             className="size-11 rounded-2xl border-slate-200 dark:border-slate-700"
           >
             <SkipForward className="size-4" />

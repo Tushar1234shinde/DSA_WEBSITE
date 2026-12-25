@@ -15,7 +15,8 @@ export const Navbar = ({ searchQuery, onSearchChange }: NavbarProps) => {
     const handleShortcut = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        document.querySelector<HTMLInputElement>("[data-algorithm-search]")?.focus();
+        const inputs = Array.from(document.querySelectorAll<HTMLInputElement>("[data-algorithm-search]"));
+        (inputs.find((input) => input.getClientRects().length > 0) ?? inputs[0])?.focus();
       }
     };
     window.addEventListener("keydown", handleShortcut);
@@ -68,6 +69,7 @@ export const Navbar = ({ searchQuery, onSearchChange }: NavbarProps) => {
           <Button
             variant="outline"
             size="icon"
+            aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`}
             onClick={toggleTheme}
             className="rounded-full border-white/60 bg-white/70 dark:border-slate-700 dark:bg-slate-900/80"
           >
