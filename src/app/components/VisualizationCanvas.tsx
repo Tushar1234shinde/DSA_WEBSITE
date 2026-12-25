@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { Activity, Goal, Maximize2, Minus, Network, Plus, ScanSearch } from "lucide-react";
+import { Activity, Bookmark, Goal, Maximize2, Minus, Network, Plus, ScanSearch } from "lucide-react";
 import { useState } from "react";
 import { type VisualizationStep } from "../data/visualization";
 
@@ -8,6 +8,8 @@ interface VisualizationCanvasProps {
   currentStep: number;
   step: VisualizationStep | null;
   totalSteps: number;
+  isBookmarked?: boolean;
+  onToggleBookmark?: () => void;
 }
 
 const graphPositions = [
@@ -217,6 +219,8 @@ export const VisualizationCanvas = ({
   currentStep,
   step,
   totalSteps,
+  isBookmarked = false,
+  onToggleBookmark,
 }: VisualizationCanvasProps) => {
   const [zoom, setZoom] = useState(1);
   if (!step) {
@@ -247,6 +251,9 @@ export const VisualizationCanvas = ({
             <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
               {algorithm}
             </h2>
+            <button type="button" onClick={onToggleBookmark} aria-label={`${isBookmarked ? "Remove" : "Add"} ${algorithm} bookmark`} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-amber-500">
+              <Bookmark className={`size-4 ${isBookmarked ? "fill-current text-amber-500" : ""}`} />{isBookmarked ? "Bookmarked" : "Bookmark"}
+            </button>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-400">
               {step.message}
             </p>

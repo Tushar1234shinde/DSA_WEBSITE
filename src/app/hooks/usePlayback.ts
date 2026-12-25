@@ -3,9 +3,11 @@ import { useCallback, useEffect, useState } from "react";
 interface UsePlaybackOptions {
   totalSteps: number;
   initialSpeed?: number;
+  enabled?: boolean;
+  onComplete?: () => void;
 }
 
-export function usePlayback({ totalSteps, initialSpeed = 1 }: UsePlaybackOptions) {
+export function usePlayback({ totalSteps, initialSpeed = 1, enabled = true, onComplete }: UsePlaybackOptions) {
   const [currentStep, setCurrentStep] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [speed, setSpeed] = useState(initialSpeed);
@@ -16,6 +18,10 @@ export function usePlayback({ totalSteps, initialSpeed = 1 }: UsePlaybackOptions
   }, [totalSteps]);
 
   useEffect(() => {
+    if (!enabled) {
+      setIsPlaying(false);
+      return;
+    }
     if (!isPlaying) return;
     if (totalSteps <= 1) {
       setIsPlaying(false);
@@ -27,11 +33,15 @@ export function usePlayback({ totalSteps, initialSpeed = 1 }: UsePlaybackOptions
     }
 
     const timeout = window.setTimeout(() => {
-      setCurrentStep((previous) => Math.min(previous + 1, totalSteps - 1));
+      setCurrentStep((previous) => {
+        const nextStep = Math.min(previous + 1, totalSteps - 1);
+        if (nextStep === totalSteps - 1) onComplete?.();
+        return nextStep;
+      });
     }, 900 / speed);
 
     return () => window.clearTimeout(timeout);
-  }, [currentStep, isPlaying, speed, totalSteps]);
+  }, [currentStep, enabled, isPlaying, onComplete, speed, totalSteps]);
 
   const seek = useCallback((step: number) => {
     setIsPlaying(false);
@@ -39,12 +49,16 @@ export function usePlayback({ totalSteps, initialSpeed = 1 }: UsePlaybackOptions
   }, [totalSteps]);
 
   const previous = useCallback(() => seek(currentStep - 1), [currentStep, seek]);
-  const next = useCallback(() => seek(currentStep + 1), [currentStep, seek]);
+  const next = useCallback(() => {
+    if (enabled && currentStep + 1 === totalSteps - 1) onComplete?.();
+    seek(currentStep + 1);
+  }, [currentStep, enabled, onComplete, seek, totalSteps]);
   const restart = useCallback(() => seek(0), [seek]);
   const first = useCallback(() => seek(0), [seek]);
   const last = useCallback(() => seek(totalSteps - 1), [seek, totalSteps]);
 
   const togglePlayback = useCallback(() => {
+    if (!enabled) return;
     if (totalSteps <= 1) return;
     if (currentStep >= totalSteps - 1) {
       setCurrentStep(0);
@@ -52,9 +66,10 @@ export function usePlayback({ totalSteps, initialSpeed = 1 }: UsePlaybackOptions
       return;
     }
     setIsPlaying((previousValue) => !previousValue);
-  }, [currentStep, totalSteps]);
+  }, [currentStep, enabled, totalSteps]);
 
   useEffect(() => {
+    if (!enabled) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       const element = event.target as HTMLElement | null;
       if (element?.matches("input, textarea, select, [contenteditable='true']")) return;
@@ -80,7 +95,7 @@ export function usePlayback({ totalSteps, initialSpeed = 1 }: UsePlaybackOptions
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [togglePlayback, previous, next, restart]);
+  }, [enabled, togglePlayback, previous, next, restart]);
 
   return {
     currentStep,

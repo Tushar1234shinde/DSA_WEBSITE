@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Layers3 } from "lucide-react";
+import { Bookmark, ChevronDown, ChevronRight, Layers3 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { algorithmCategories } from "../data/algorithms";
 import { ScrollArea } from "./ui/scroll-area";
@@ -7,12 +7,16 @@ interface SidebarProps {
   searchQuery: string;
   selectedAlgorithm: string;
   onSelectAlgorithm: (algorithm: string) => void;
+  bookmarks: string[];
+  onToggleBookmark: (algorithm: string) => void;
 }
 
 export const Sidebar = ({
   searchQuery,
   selectedAlgorithm,
   onSelectAlgorithm,
+  bookmarks,
+  onToggleBookmark,
 }: SidebarProps) => {
   const [expandedCategories, setExpandedCategories] = useState<string[]>([
     "Sorting Algorithms",
@@ -82,18 +86,16 @@ export const Sidebar = ({
                     {category.items.map((item, index) => {
                       const isActive = selectedAlgorithm === item;
                       return (
-                        <button
+                        <div
                           key={item}
-                          type="button"
-                          onClick={() => onSelectAlgorithm(item)}
-                          className={`group relative w-full overflow-hidden rounded-2xl border px-4 py-3 text-left transition ${
+                          className={`group relative flex w-full items-center gap-2 overflow-hidden rounded-2xl border px-3 py-2 text-left transition ${
                             isActive
                               ? "border-sky-300 bg-gradient-to-r from-sky-500 to-cyan-500 text-white shadow-lg shadow-sky-500/20"
                               : "border-transparent bg-slate-50 text-slate-700 hover:border-slate-200 hover:bg-white dark:bg-slate-950 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:bg-slate-900"
                           }`}
                         >
                           <div className="absolute inset-y-0 left-0 w-1 bg-orange-400 opacity-0 transition group-hover:opacity-100" />
-                          <div className="flex items-center justify-between gap-3">
+                          <button type="button" onClick={() => onSelectAlgorithm(item)} className="flex min-w-0 flex-1 items-center justify-between gap-3 py-1 text-left">
                             <span className="text-sm font-medium">{item}</span>
                             <span
                               className={`rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] ${
@@ -104,8 +106,11 @@ export const Sidebar = ({
                             >
                               {String(index + 1).padStart(2, "0")}
                             </span>
-                          </div>
-                        </button>
+                          </button>
+                          <button type="button" aria-label={`${bookmarks.includes(item) ? "Remove" : "Add"} ${item} bookmark`} onClick={() => onToggleBookmark(item)} className={`relative z-10 rounded p-1 hover:bg-black/10 ${bookmarks.includes(item) ? "text-amber-500" : "text-slate-400"}`}>
+                            <Bookmark className={`size-3.5 ${bookmarks.includes(item) ? "fill-current" : ""}`} />
+                          </button>
+                        </div>
                       );
                     })}
                   </div>

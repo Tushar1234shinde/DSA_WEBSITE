@@ -35,6 +35,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     root.classList.remove("light", "dark");
     root.classList.add(theme);
     window.localStorage.setItem("dsa-theme", theme);
+    window.dispatchEvent(new CustomEvent("dsa-theme-change", { detail: { theme } }));
   }, [theme]);
 
   const value = useMemo(

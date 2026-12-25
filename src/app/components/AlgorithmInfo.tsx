@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Clock3, HardDrive, MessageSquareQuote } from "lucide-react";
+import { Bookmark, Clock3, HardDrive, MessageSquareQuote } from "lucide-react";
 import { type Algorithm } from "../data/algorithms";
 import { type VisualizationStep } from "../data/visualization";
 import { ScrollArea } from "./ui/scroll-area";
@@ -12,6 +12,8 @@ interface AlgorithmInfoProps {
   message: string;
   totalSteps: number;
   step: VisualizationStep | null;
+  isBookmarked: boolean;
+  onToggleBookmark: () => void;
 }
 
 type InfoTab = "Overview" | "Code" | "Variables" | "Complexity" | "Interview";
@@ -46,6 +48,8 @@ export const AlgorithmInfo = ({
   message,
   totalSteps,
   step,
+  isBookmarked,
+  onToggleBookmark,
 }: AlgorithmInfoProps) => {
   const [activeTab, setActiveTab] = useState<InfoTab>("Overview");
   if (!algorithm) return null;
@@ -59,7 +63,7 @@ export const AlgorithmInfo = ({
         <div className="p-4">
           <div className="mb-4">
             <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-blue-600 dark:text-blue-400">Active topic</p>
-            <h2 className="mt-1 text-xl font-semibold text-slate-900 dark:text-white">{algorithm.name}</h2>
+            <div className="flex items-center justify-between gap-2"><h2 className="mt-1 text-xl font-semibold text-slate-900 dark:text-white">{algorithm.name}</h2><button type="button" aria-label={`${isBookmarked ? "Remove" : "Add"} bookmark`} onClick={onToggleBookmark} className="rounded-lg p-2 text-slate-400 hover:text-amber-500"><Bookmark className={`size-4 ${isBookmarked ? "fill-current text-amber-500" : ""}`} /></button></div>
           </div>
           <div className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
             {tabs.map((tab) => (

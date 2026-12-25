@@ -24,7 +24,7 @@ export const CodeViewer = ({ algorithm, step, compact = false }: CodeViewerProps
   const [language, setLanguage] = useState<CodeLanguage>(() =>
     (localStorage.getItem("dsa-code-language") as CodeLanguage) || "Pseudocode",
   );
-  const [fontSize, setFontSize] = useState(12);
+  const [fontSize, setFontSize] = useState(() => Number(localStorage.getItem("dsa-code-font-size")) || 12);
   const [expanded, setExpanded] = useState(!compact);
   const [copied, setCopied] = useState(false);
   const activeRef = useRef<HTMLDivElement>(null);
@@ -33,7 +33,13 @@ export const CodeViewer = ({ algorithm, step, compact = false }: CodeViewerProps
 
   useEffect(() => {
     localStorage.setItem("dsa-code-language", language);
+    window.dispatchEvent(new CustomEvent("dsa-code-preference", { detail: { language } }));
   }, [language]);
+
+  useEffect(() => {
+    localStorage.setItem("dsa-code-font-size", String(fontSize));
+    window.dispatchEvent(new CustomEvent("dsa-code-preference", { detail: { codeFontSize: fontSize } }));
+  }, [fontSize]);
 
   useEffect(() => {
     activeRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });

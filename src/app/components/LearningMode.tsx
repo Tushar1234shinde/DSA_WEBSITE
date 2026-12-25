@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Brain, RotateCcw, SkipForward, Trophy, X } from "lucide-react";
 import { type VisualizationStep } from "../data/visualization";
+import { type QuizAttempt } from "../data/learningStorage";
 
 interface LearningModeProps {
   algorithm: string;
@@ -10,6 +11,34 @@ interface LearningModeProps {
   onSeek: (step: number) => void;
   onNext: () => void;
   onTogglePlayback: () => void;
+  sessionId: string;
+  category: string;
+  onQuizAttempt: (attempt: QuizAttempt) => void;
+  preferredMode: "Watch" | "Predict";
+  onModeChange: (mode: "Watch" | "Predict") => void;
+  onQuizComplete: (correct: number, bestStreak: number) => void;
+  savedAttempts: QuizAttempt[];
+  onRetry: () => void;
+}
+
+function scoreFromAttempts(attempts: QuizAttempt[]): Score {
+  let streak = 0;
+  let bestStreak = 0;
+  attempts.forEach((attempt) => {
+    if (attempt.skipped || !attempt.correct) streak = 0;
+    else {
+      streak += 1;
+      bestStreak = Math.max(bestStreak, streak);
+    }
+  });
+  return {
+    attempted: attempts.length,
+    correct: attempts.filter((attempt) => !attempt.skipped && attempt.correct).length,
+    incorrect: attempts.filter((attempt) => !attempt.skipped && !attempt.correct).length,
+    skipped: attempts.filter((attempt) => attempt.skipped).length,
+    streak,
+    bestStreak,
+  };
 }
 
 interface Score {
@@ -97,13 +126,23 @@ export const LearningMode = ({
   onSeek,
   onNext,
   onTogglePlayback,
+  sessionId,
+  category,
+  onQuizAttempt,
+  preferredMode,
+  onModeChange,
+  onQuizComplete,
+  savedAttempts,
+  onRetry,
 }: LearningModeProps) => {
-  const [mode, setMode] = useState<"Watch" | "Predict">("Watch");
-  const [score, setScore] = useState<Score>({ attempted: 0, correct: 0, incorrect: 0, skipped: 0, streak: 0, bestStreak: 0 });
+  const [mode, setMode] = useState<"Watch" | "Predict">(preferredMode);
+  const sessionAttempts = savedAttempts.filter((attempt) => attempt.id.startsWith(`${sessionId}:`));
+  const [score, setScore] = useState<Score>(() => scoreFromAttempts(sessionAttempts));
   const [answeredIndex, setAnsweredIndex] = useState<number | null>(null);
   const [showResults, setShowResults] = useState(false);
   const [mistakes, setMistakes] = useState<string[]>([]);
-  const scoredSteps = useRef(new Set<number>());
+  const scoredSteps = useRef(new Set<number>(sessionAttempts.map((attempt) => Number(attempt.id.slice(attempt.id.lastIndexOf(":") + 1)))));
+  const resultsRecorded = useRef(false);
 
   const step = steps[currentStep] ?? null;
   const question = useMemo(() => mode === "Predict" && step ? makeQuestion(algorithm, step) : null, [algorithm, mode, step]);
@@ -117,16 +156,22 @@ export const LearningMode = ({
   useEffect(() => {
     if (currentStep === steps.length - 1 && mode === "Predict" && score.attempted > 0 && !showResults) {
       setShowResults(true);
+      if (!resultsRecorded.current) {
+        resultsRecorded.current = true;
+        onQuizComplete(score.correct, score.bestStreak);
+      }
     }
-  }, [currentStep, mode, score.attempted, showResults, steps.length]);
+  }, [currentStep, mode, onQuizComplete, score.attempted, score.bestStreak, score.correct, showResults, steps.length]);
 
   useEffect(() => {
-    setScore({ attempted: 0, correct: 0, incorrect: 0, skipped: 0, streak: 0, bestStreak: 0 });
+    const attempts = savedAttempts.filter((attempt) => attempt.id.startsWith(`${sessionId}:`));
+    setScore(scoreFromAttempts(attempts));
     setAnsweredIndex(null);
     setMistakes([]);
     setShowResults(false);
-    scoredSteps.current.clear();
-  }, [algorithm, steps]);
+    scoredSteps.current = new Set(attempts.map((attempt) => Number(attempt.id.slice(attempt.id.lastIndexOf(":") + 1))));
+    resultsRecorded.current = false;
+  }, [algorithm, sessionId, steps]);
 
   const selectAnswer = (optionIndex: number) => {
     if (!question || answeredIndex !== null) return;
@@ -134,6 +179,14 @@ export const LearningMode = ({
     if (scoredSteps.current.has(currentStep)) return;
     scoredSteps.current.add(currentStep);
     const isCorrect = optionIndex === question.correctIndex;
+    onQuizAttempt({
+      id: `${sessionId}:${currentStep}`,
+      algorithm,
+      category,
+      correct: isCorrect,
+      skipped: false,
+      date: new Date().toISOString(),
+    });
     setScore((previous) => {
       const streak = isCorrect ? previous.streak + 1 : 0;
       return {
@@ -152,6 +205,14 @@ export const LearningMode = ({
     if (!question) return;
     if (!scoredSteps.current.has(currentStep)) {
       scoredSteps.current.add(currentStep);
+      onQuizAttempt({
+        id: `${sessionId}:${currentStep}`,
+        algorithm,
+        category,
+        correct: false,
+        skipped: true,
+        date: new Date().toISOString(),
+      });
       setScore((previous) => ({ ...previous, attempted: previous.attempted + 1, skipped: previous.skipped + 1, streak: 0 }));
       setMistakes((previous) => [...previous, `Skipped: ${question.explanation}`]);
     }
@@ -177,7 +238,7 @@ export const LearningMode = ({
         </div>
         <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
           {(["Watch", "Predict"] as const).map((item) => (
-            <button key={item} type="button" onClick={() => { setMode(item); setAnsweredIndex(null); }} className={`rounded-lg px-3 py-2 text-xs font-semibold ${mode === item ? "bg-white text-blue-600 shadow-sm dark:bg-slate-800 dark:text-blue-400" : "text-slate-500"}`}>{item}</button>
+            <button key={item} type="button" onClick={() => { setMode(item); onModeChange(item); setAnsweredIndex(null); }} className={`rounded-lg px-3 py-2 text-xs font-semibold ${mode === item ? "bg-white text-blue-600 shadow-sm dark:bg-slate-800 dark:text-blue-400" : "text-slate-500"}`}>{item}</button>
           ))}
         </div>
       </div>
@@ -224,7 +285,7 @@ export const LearningMode = ({
             {mistakes.length > 0 && <div className="mt-4 max-h-32 overflow-y-auto rounded-xl border border-slate-200 p-3 dark:border-slate-800"><p className="text-xs font-semibold uppercase text-slate-500">Review</p>{mistakes.map((mistake, index) => <p key={index} className="mt-2 text-sm text-slate-600 dark:text-slate-400">{mistake}</p>)}</div>}
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={() => setShowResults(false)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm dark:border-slate-700">Return to visualization</button>
-              <button type="button" onClick={() => { setScore({ attempted: 0, correct: 0, incorrect: 0, skipped: 0, streak: 0, bestStreak: 0 }); setMistakes([]); setShowResults(false); onSeek(0); }} className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white"><RotateCcw className="size-4" />Retry</button>
+              <button type="button" onClick={() => { setMistakes([]); setShowResults(false); resultsRecorded.current = false; onRetry(); onSeek(0); }} className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white"><RotateCcw className="size-4" />Retry</button>
             </div>
           </div>
         </div>

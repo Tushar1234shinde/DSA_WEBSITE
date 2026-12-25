@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { Navbar } from "./components/Navbar";
 import { Sidebar } from "./components/Sidebar";
@@ -15,18 +15,32 @@ import {
 import { usePlayback } from "./hooks/usePlayback";
 import { LearningMode } from "./components/LearningMode";
 import { ComparisonWorkspace } from "./components/ComparisonWorkspace";
+import { ProgressDashboard } from "./components/ProgressDashboard";
+import { useLearningProgress } from "./hooks/useLearningProgress";
+import { useActivityTracker } from "./hooks/useActivityTracker";
+import { type QuizAttempt } from "./data/learningStorage";
+import { useTheme } from "./contexts/ThemeContext";
+import { getAchievements } from "./components/Achievements";
 
 function AppContent() {
-  const [selectedAlgorithm, setSelectedAlgorithm] = useState<string>("Bubble Sort");
+  const { theme, toggleTheme } = useTheme();
+  const learning = useLearningProgress();
+  const savedSession = learning.progress.lastSession;
+  const [selectedAlgorithm, setSelectedAlgorithm] = useState<string>(savedSession?.algorithm ?? learning.progress.preferences.lastAlgorithm ?? "Bubble Sort");
   const [searchQuery, setSearchQuery] = useState("");
-  const [inputData, setInputData] = useState<number[]>(getDefaultInput("Bubble Sort"));
-  const [steps, setSteps] = useState<VisualizationStep[]>(
-    generateVisualizationSteps("Bubble Sort", getDefaultInput("Bubble Sort")),
-  );
-  const [targetValue, setTargetValue] = useState<number | null>(16);
-  const [leftCollapsed, setLeftCollapsed] = useState(false);
-  const [rightCollapsed, setRightCollapsed] = useState(false);
-  const [workspaceMode, setWorkspaceMode] = useState<"Visualizer" | "Compare">("Visualizer");
+  const [inputData, setInputData] = useState<number[]>(savedSession?.input ?? getDefaultInput(selectedAlgorithm));
+  const [steps, setSteps] = useState<VisualizationStep[]>(generateVisualizationSteps(selectedAlgorithm, inputData, savedSession?.target ?? undefined));
+  const [targetValue, setTargetValue] = useState<number | null>(savedSession?.target ?? 16);
+  const [leftCollapsed, setLeftCollapsed] = useState(learning.progress.preferences.sidebarCollapsed);
+  const [rightCollapsed, setRightCollapsed] = useState(learning.progress.preferences.detailsCollapsed);
+  const [workspaceMode, setWorkspaceMode] = useState<"Visualizer" | "Compare" | "Progress">("Visualizer");
+  const [achievementNotice, setAchievementNotice] = useState("");
+  const seenAchievements = useRef<Set<string> | null>(null);
+  const [sessionId, setSessionId] = useState(savedSession?.sessionId ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const [sessionTouched, setSessionTouched] = useState(Boolean(savedSession));
+  const resumePending = useRef<typeof savedSession>(null);
+  const pendingResumeStep = useRef<number | null>(savedSession ? savedSession.step : null);
+  const initializedSelection = useRef(false);
   const {
     currentStep,
     isPlaying,
@@ -39,7 +53,42 @@ function AppContent() {
     first,
     last,
     togglePlayback,
-  } = usePlayback({ totalSteps: steps.length });
+  } = usePlayback({
+    totalSteps: steps.length,
+    initialSpeed: learning.progress.preferences.speed,
+    enabled: workspaceMode === "Visualizer",
+    onComplete: () => learning.setStatus(selectedAlgorithm, "Completed"),
+  });
+
+  useActivityTracker(learning.markActivity, workspaceMode === "Visualizer");
+
+  useEffect(() => {
+    if (workspaceMode !== "Visualizer") return;
+    const handleLearningShortcut = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.matches("input, textarea, select, [contenteditable='true']")) return;
+      if (["Space", "ArrowLeft", "ArrowRight", "KeyR"].includes(event.code)) {
+        setSessionTouched(true);
+        if (learning.progress.statuses[selectedAlgorithm] !== "Completed") learning.setStatus(selectedAlgorithm, "In Progress");
+      }
+    };
+    window.addEventListener("keydown", handleLearningShortcut);
+    return () => window.removeEventListener("keydown", handleLearningShortcut);
+  }, [workspaceMode, selectedAlgorithm, learning.progress.statuses]);
+
+  useEffect(() => {
+    const unlocked = new Set(getAchievements(learning.progress).filter((item) => item.current >= item.target).map((item) => item.id));
+    if (seenAchievements.current) {
+      const newAchievement = getAchievements(learning.progress).find((item) => unlocked.has(item.id) && !seenAchievements.current?.has(item.id));
+      if (newAchievement) {
+        setAchievementNotice(`Achievement unlocked: ${newAchievement.name}`);
+        const timeout = window.setTimeout(() => setAchievementNotice(""), 4500);
+        seenAchievements.current = unlocked;
+        return () => window.clearTimeout(timeout);
+      }
+    }
+    seenAchievements.current = unlocked;
+  }, [learning.progress]);
 
   const currentAlgorithmData = useMemo(
     () => algorithms.find((algorithm) => algorithm.name === selectedAlgorithm) ?? null,
@@ -47,6 +96,20 @@ function AppContent() {
   );
 
   useEffect(() => {
+    if (!initializedSelection.current) {
+      initializedSelection.current = true;
+      if (savedSession) return;
+    }
+    const pending = resumePending.current;
+    if (pending?.algorithm === selectedAlgorithm) {
+      setInputData(pending.input);
+      setTargetValue(pending.target);
+      setSteps(generateVisualizationSteps(selectedAlgorithm, [...pending.input], pending.target ?? undefined));
+      pendingResumeStep.current = pending.step;
+      resumePending.current = null;
+      restart();
+      return;
+    }
     const defaultInput = getDefaultInput(selectedAlgorithm);
     setInputData(defaultInput);
     setSteps(generateVisualizationSteps(selectedAlgorithm, defaultInput, selectedAlgorithm.includes("Search") ? (targetValue ?? undefined) : undefined));
@@ -56,12 +119,68 @@ function AppContent() {
   useEffect(() => {
     if (!selectedAlgorithm.includes("Search")) return;
     setSteps(generateVisualizationSteps(selectedAlgorithm, inputData, targetValue ?? undefined));
+    setSessionId(`${Date.now()}-${Math.random().toString(36).slice(2)}`);
     restart();
   }, [targetValue]);
+
+  useEffect(() => {
+    if (pendingResumeStep.current === null) return;
+    seek(Math.min(pendingResumeStep.current, steps.length - 1));
+    pendingResumeStep.current = null;
+  }, [steps]);
+
+  useEffect(() => {
+    if (isPlaying) {
+      setSessionTouched(true);
+      if (learning.progress.statuses[selectedAlgorithm] !== "Completed") learning.setStatus(selectedAlgorithm, "In Progress");
+    }
+  }, [isPlaying]);
+
+  useEffect(() => {
+    if (!sessionTouched) return;
+    learning.saveSession({
+      sessionId,
+      algorithm: selectedAlgorithm,
+      step: currentStep,
+      input: [...inputData],
+      target: selectedAlgorithm.includes("Search") ? targetValue : null,
+      language: localStorage.getItem("dsa-code-language") ?? "Pseudocode",
+    });
+  }, [currentStep, inputData, selectedAlgorithm, sessionId, targetValue, sessionTouched]);
+
+  useEffect(() => {
+    learning.updatePreferences({
+      speed,
+      sidebarCollapsed: leftCollapsed,
+      detailsCollapsed: rightCollapsed,
+      lastAlgorithm: selectedAlgorithm,
+      theme,
+    });
+  }, [speed, leftCollapsed, rightCollapsed, selectedAlgorithm, theme]);
+
+  useEffect(() => {
+    const preferences = learning.progress.preferences;
+    setSpeed(preferences.speed);
+    setLeftCollapsed(preferences.sidebarCollapsed);
+    setRightCollapsed(preferences.detailsCollapsed);
+    if (preferences.theme !== theme) toggleTheme();
+    localStorage.setItem("dsa-code-language", preferences.language);
+    localStorage.setItem("dsa-code-font-size", String(preferences.codeFontSize));
+  }, [learning.progress.preferences]);
+
+  useEffect(() => {
+    const updateCodePreferences = (event: Event) => {
+      const detail = (event as CustomEvent<Partial<{ language: string; codeFontSize: number }>>).detail;
+      learning.updatePreferences(detail);
+    };
+    window.addEventListener("dsa-code-preference", updateCodePreferences);
+    return () => window.removeEventListener("dsa-code-preference", updateCodePreferences);
+  }, [learning.updatePreferences]);
 
   const activeStep = steps[currentStep] ?? null;
 
   const handleVisualize = (data: number[]) => {
+    setSessionTouched(true);
     const normalizedData = data.length > 0 ? data : getDefaultInput(selectedAlgorithm);
     setInputData(normalizedData);
     setSteps(generateVisualizationSteps(
@@ -69,22 +188,95 @@ function AppContent() {
       normalizedData,
       selectedAlgorithm.includes("Search") ? (targetValue ?? undefined) : undefined,
     ));
+    setSessionId(`${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    learning.visitAlgorithm(selectedAlgorithm);
     restart();
+  };
+
+  const selectAlgorithm = (algorithm: string) => {
+    setSessionTouched(true);
+    setSelectedAlgorithm(algorithm);
+    setSessionId(`${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    learning.visitAlgorithm(algorithm);
+  };
+
+  const resumeAlgorithm = (algorithm?: string) => {
+    const session = algorithm && algorithm === savedSession?.algorithm
+      ? savedSession
+      : algorithm
+        ? { algorithm, input: getDefaultInput(algorithm), target: null, step: 0, language: "Pseudocode", sessionId: `${Date.now()}-${Math.random().toString(36).slice(2)}`, updatedAt: new Date().toISOString() }
+        : savedSession;
+    if (!session) return;
+    setSessionTouched(true);
+    setWorkspaceMode("Visualizer");
+    setSessionId(session.sessionId ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    resumePending.current = session;
+    pendingResumeStep.current = session.step;
+    if (selectedAlgorithm === session.algorithm) {
+      setInputData([...session.input]);
+      setTargetValue(session.target);
+      setSteps(generateVisualizationSteps(session.algorithm, [...session.input], session.target ?? undefined));
+      seek(Math.min(session.step, steps.length - 1));
+      resumePending.current = null;
+    } else {
+      setSelectedAlgorithm(session.algorithm);
+    }
+    learning.visitAlgorithm(session.algorithm);
+  };
+
+  const recordQuizAttempt = (attempt: QuizAttempt) => {
+    learning.recordQuizAttempt(attempt);
+  };
+  const retryQuiz = () => {
+    setSessionId(`${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    setSessionTouched(true);
+    seek(0);
+  };
+  const restoreDefaultPreferences = () => {
+    learning.resetPreferences();
+    setSpeed(1);
+    setLeftCollapsed(false);
+    setRightCollapsed(false);
+    setSelectedAlgorithm("Bubble Sort");
+    if (theme !== "light") toggleTheme();
+    localStorage.setItem("dsa-code-language", "Pseudocode");
+    localStorage.setItem("dsa-code-font-size", "12");
+    window.dispatchEvent(new CustomEvent("dsa-code-preference", { detail: { language: "Pseudocode", codeFontSize: 12 } }));
+  };
+  const markStep = (action: () => void) => {
+    setSessionTouched(true);
+    if (!learning.progress.statuses[selectedAlgorithm] || learning.progress.statuses[selectedAlgorithm] === "Not Started") {
+      learning.setStatus(selectedAlgorithm, "In Progress");
+    }
+    action();
+  };
+  const handlePlay = () => markStep(togglePlayback);
+  const handleTargetChange = (value: number | null) => {
+    setSessionTouched(true);
+    if (learning.progress.statuses[selectedAlgorithm] !== "Completed") learning.setStatus(selectedAlgorithm, "In Progress");
+    setTargetValue(value);
+  };
+  const changeWorkspace = (mode: "Visualizer" | "Compare" | "Progress") => {
+    if (mode !== "Visualizer") {
+      seek(currentStep);
+    }
+    setWorkspaceMode(mode);
   };
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#F8FAFC] text-slate-900 transition-colors dark:bg-[#080D19] dark:text-slate-100">
+      {achievementNotice && <div role="status" className="fixed right-4 top-20 z-50 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800 shadow-lg dark:border-amber-500/30 dark:bg-slate-900 dark:text-amber-300">{achievementNotice}</div>}
       <Navbar searchQuery={searchQuery} onSearchChange={setSearchQuery} />
       <div className="border-b border-slate-200 bg-white px-4 dark:border-slate-800 dark:bg-slate-950">
         <div className="mx-auto flex max-w-[1200px] gap-1">
-          {(["Visualizer", "Compare"] as const).map((mode) => (
+          {(["Visualizer", "Compare", "Progress"] as const).map((mode) => (
             <button
               key={mode}
               type="button"
-              onClick={() => setWorkspaceMode(mode === "Compare" ? "Compare" : "Visualizer")}
+              onClick={() => changeWorkspace(mode)}
               className={`border-b-2 px-4 py-3 text-sm font-semibold ${workspaceMode === mode ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500"}`}
             >
-              {mode === "Compare" ? "Compare Algorithms" : "Visualizer"}
+              {mode === "Compare" ? "Compare Algorithms" : mode === "Progress" ? "My Progress" : "Visualizer"}
             </button>
           ))}
         </div>
@@ -94,11 +286,25 @@ function AppContent() {
         {workspaceMode === "Visualizer" && !leftCollapsed && <Sidebar
           searchQuery={searchQuery}
           selectedAlgorithm={selectedAlgorithm}
-          onSelectAlgorithm={setSelectedAlgorithm}
+          onSelectAlgorithm={selectAlgorithm}
+          bookmarks={learning.progress.bookmarks}
+          onToggleBookmark={learning.toggleBookmark}
         />}
 
         <main className="min-w-0 flex-1 p-3 md:p-5 xl:p-6">
-          {workspaceMode === "Compare" ? (
+          {workspaceMode === "Progress" ? (
+            <ProgressDashboard
+              progress={learning.progress}
+              stats={learning.stats}
+              storageError={learning.storageError}
+              onResume={resumeAlgorithm}
+              onRemoveBookmark={learning.toggleBookmark}
+              onImport={learning.importProgress}
+              onResetProgress={learning.resetProgress}
+              onResetPreferences={restoreDefaultPreferences}
+              onCategoryOpen={resumeAlgorithm}
+            />
+          ) : workspaceMode === "Compare" ? (
             <div className="mx-auto max-w-[1500px]"><ComparisonWorkspace /></div>
           ) : (
           <div className="mx-auto flex max-w-[1200px] flex-col gap-4">
@@ -109,13 +315,20 @@ function AppContent() {
               <button type="button" onClick={() => setRightCollapsed((value) => !value)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium dark:border-slate-700">
                 {rightCollapsed ? "Show" : "Hide"} details
               </button>
+              <button
+                type="button"
+                onClick={() => learning.setStatus(selectedAlgorithm, learning.progress.statuses[selectedAlgorithm] === "Completed" ? "Not Started" : "Completed")}
+                className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium dark:border-slate-700"
+              >
+                {learning.progress.statuses[selectedAlgorithm] === "Completed" ? "Mark incomplete" : "Mark completed"}
+              </button>
             </div>
             <InputSection
               algorithm={selectedAlgorithm}
               initialData={inputData}
               onVisualize={handleVisualize}
               targetValue={targetValue}
-              onTargetChange={setTargetValue}
+              onTargetChange={handleTargetChange}
             />
 
             <VisualizationCanvas
@@ -123,6 +336,8 @@ function AppContent() {
               currentStep={currentStep}
               step={activeStep}
               totalSteps={steps.length}
+              isBookmarked={learning.progress.bookmarks.includes(selectedAlgorithm)}
+              onToggleBookmark={() => learning.toggleBookmark(selectedAlgorithm)}
             />
 
             <section className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-3 xl:grid-cols-6 dark:border-slate-800 dark:bg-slate-950">
@@ -145,13 +360,13 @@ function AppContent() {
             <PlaybackControls
               currentStep={currentStep}
               isPlaying={isPlaying}
-              onNext={next}
-              onPlayPause={togglePlayback}
-              onPrevious={previous}
-              onReset={restart}
-              onFirst={first}
-              onLast={last}
-              onSeek={seek}
+              onNext={() => markStep(next)}
+              onPlayPause={handlePlay}
+              onPrevious={() => markStep(previous)}
+              onReset={() => markStep(restart)}
+              onFirst={() => markStep(first)}
+              onLast={() => markStep(last)}
+              onSeek={(step) => markStep(() => seek(step))}
               onSpeedChange={setSpeed}
               speed={speed}
               totalSteps={steps.length}
@@ -164,6 +379,14 @@ function AppContent() {
               onSeek={seek}
               onNext={next}
               onTogglePlayback={togglePlayback}
+              sessionId={sessionId}
+              category={currentAlgorithmData?.category ?? "Other"}
+              onQuizAttempt={recordQuizAttempt}
+              preferredMode={learning.progress.preferences.learningMode}
+              onModeChange={(mode) => learning.updatePreferences({ learningMode: mode })}
+              onQuizComplete={learning.recordQuizResult}
+              savedAttempts={learning.progress.quizAttempts}
+              onRetry={retryQuiz}
             />
           </div>
           )}
@@ -176,6 +399,8 @@ function AppContent() {
           message={activeStep?.message ?? "Pick an algorithm to begin."}
           totalSteps={steps.length}
           step={activeStep}
+          isBookmarked={learning.progress.bookmarks.includes(selectedAlgorithm)}
+          onToggleBookmark={() => learning.toggleBookmark(selectedAlgorithm)}
         />}
       </div>
     </div>
