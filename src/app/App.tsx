@@ -14,6 +14,7 @@ import {
 } from "./data/visualization";
 import { usePlayback } from "./hooks/usePlayback";
 import { LearningMode } from "./components/LearningMode";
+import { ComparisonWorkspace } from "./components/ComparisonWorkspace";
 
 function AppContent() {
   const [selectedAlgorithm, setSelectedAlgorithm] = useState<string>("Bubble Sort");
@@ -25,6 +26,7 @@ function AppContent() {
   const [targetValue, setTargetValue] = useState<number | null>(16);
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
+  const [workspaceMode, setWorkspaceMode] = useState<"Visualizer" | "Compare">("Visualizer");
   const {
     currentStep,
     isPlaying,
@@ -73,15 +75,32 @@ function AppContent() {
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#F8FAFC] text-slate-900 transition-colors dark:bg-[#080D19] dark:text-slate-100">
       <Navbar searchQuery={searchQuery} onSearchChange={setSearchQuery} />
+      <div className="border-b border-slate-200 bg-white px-4 dark:border-slate-800 dark:bg-slate-950">
+        <div className="mx-auto flex max-w-[1200px] gap-1">
+          {(["Visualizer", "Compare"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => setWorkspaceMode(mode === "Compare" ? "Compare" : "Visualizer")}
+              className={`border-b-2 px-4 py-3 text-sm font-semibold ${workspaceMode === mode ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500"}`}
+            >
+              {mode === "Compare" ? "Compare Algorithms" : "Visualizer"}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="flex min-h-[calc(100vh-4rem)] flex-col lg:flex-row">
-        {!leftCollapsed && <Sidebar
+        {workspaceMode === "Visualizer" && !leftCollapsed && <Sidebar
           searchQuery={searchQuery}
           selectedAlgorithm={selectedAlgorithm}
           onSelectAlgorithm={setSelectedAlgorithm}
         />}
 
         <main className="min-w-0 flex-1 p-3 md:p-5 xl:p-6">
+          {workspaceMode === "Compare" ? (
+            <div className="mx-auto max-w-[1500px]"><ComparisonWorkspace /></div>
+          ) : (
           <div className="mx-auto flex max-w-[1200px] flex-col gap-4">
             <div className="flex items-center justify-between">
               <button type="button" onClick={() => setLeftCollapsed((value) => !value)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium dark:border-slate-700">
@@ -147,9 +166,10 @@ function AppContent() {
               onTogglePlayback={togglePlayback}
             />
           </div>
+          )}
         </main>
 
-        {!rightCollapsed && <AlgorithmInfo
+        {workspaceMode === "Visualizer" && !rightCollapsed && <AlgorithmInfo
           algorithm={currentAlgorithmData}
           currentStep={activeStep?.currentLine ?? 0}
           currentStepIndex={currentStep}

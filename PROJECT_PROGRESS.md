@@ -29,6 +29,15 @@
   - Tabbed algorithm theory panel for overview, code, variables, complexity and interview content
   - Watch/Predict learning modes with execution-derived Bubble Sort and Binary Search questions
   - Session score tracking, streaks, skip handling, feedback and completion results modal
+- Implemented Phase 5 advanced comparison:
+  - Visualizer and Compare Algorithms workspace modes
+  - Shared dataset presets, custom input, target input and independent step generation
+  - Sorting, searching and graph category-compatible algorithm selectors
+  - Step-by-step and percentage synchronized playback
+  - Comparison panels, timeline, speed, first/last, restart and fullscreen controls
+  - Real-time comparison metrics and SVG/CSS bar charts
+  - Independent sorting verification and search-result verification
+  - Final comparison report with percentage differences and educational insights
 
 ## Verification
 - `npm run build`: passed
@@ -37,5 +46,4 @@
 
 ## Remaining
 - Full localStorage learning progress and favourites
-- Algorithm comparison mode
 - Comprehensive algorithm audit and automated test suite
