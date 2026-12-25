@@ -1,5 +1,5 @@
 import { BookOpenText, Maximize2, Moon, Search, Sun } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { Input } from "./ui/input";
 import { Button } from "./ui/button";
 import { useTheme } from "../contexts/ThemeContext";
@@ -11,12 +11,11 @@ interface NavbarProps {
 
 export const Navbar = ({ searchQuery, onSearchChange }: NavbarProps) => {
   const { theme, toggleTheme } = useTheme();
-  const searchRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        searchRef.current?.focus();
+        document.querySelector<HTMLInputElement>("[data-algorithm-search]")?.focus();
       }
     };
     window.addEventListener("keydown", handleShortcut);
@@ -43,7 +42,7 @@ export const Navbar = ({ searchQuery, onSearchChange }: NavbarProps) => {
         <div className="relative ml-auto hidden max-w-xl flex-1 md:block">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <Input
-            ref={searchRef}
+            data-algorithm-search
             type="text"
             value={searchQuery}
             onChange={(event) => onSearchChange(event.target.value)}
@@ -81,6 +80,7 @@ export const Navbar = ({ searchQuery, onSearchChange }: NavbarProps) => {
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <Input
+            data-algorithm-search
             type="text"
             value={searchQuery}
             onChange={(event) => onSearchChange(event.target.value)}

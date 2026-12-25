@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
-import { Activity, Goal, Maximize2, Network, ScanSearch } from "lucide-react";
+import { Activity, Goal, Maximize2, Minus, Network, Plus, ScanSearch } from "lucide-react";
+import { useState } from "react";
 import { type VisualizationStep } from "../data/visualization";
 
 interface VisualizationCanvasProps {
@@ -28,6 +29,10 @@ function getNodeClasses(index: number, step: VisualizationStep) {
     step.searchRange &&
     index >= step.searchRange[0] &&
     index <= step.searchRange[1];
+  const isEliminated = Boolean(step.searchRange && !isInRange);
+  const isLow = step.lowIndex === index;
+  const isMid = step.midIndex === index;
+  const isHigh = step.highIndex === index;
 
   if (isFound) return "border-emerald-300 bg-gradient-to-br from-emerald-400 to-green-500 text-white shadow-lg shadow-emerald-500/25";
   if (isPivot) return "border-fuchsia-300 bg-gradient-to-br from-fuchsia-500 to-violet-500 text-white shadow-lg shadow-fuchsia-500/20";
@@ -35,6 +40,7 @@ function getNodeClasses(index: number, step: VisualizationStep) {
   if (isActive) return "border-orange-200 bg-gradient-to-br from-orange-400 to-amber-500 text-white shadow-lg shadow-orange-500/20";
   if (isCompared) return "border-yellow-200 bg-gradient-to-br from-yellow-300 to-orange-400 text-white shadow-lg shadow-yellow-500/20";
   if (isInRange) return "border-slate-300 bg-white text-slate-900 shadow-md dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100";
+  if (isEliminated) return "border-slate-200 bg-slate-100 text-slate-400 opacity-40 grayscale dark:border-slate-800 dark:bg-slate-900";
   return "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300";
 }
 
@@ -66,14 +72,19 @@ function renderBoxes(step: VisualizationStep, currentStep: number) {
       <div className="mx-auto flex min-w-max items-center justify-center gap-3" style={{ width: "max-content" }}>
       {step.array.map((value, index) => (
         <motion.div
-          key={`${index}-${value}-${currentStep}`}
+          key={`box-${index}`}
           layout
           initial={{ opacity: 0, y: 16, scale: 0.9 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.35, ease: "easeInOut" }}
           style={{ height: elementSize, width: elementSize }}
-          className={`flex shrink-0 flex-col items-center justify-center rounded-xl border text-center ${getNodeClasses(index, step)}`}
+          className={`relative flex shrink-0 flex-col items-center justify-center rounded-xl border text-center ${getNodeClasses(index, step)}`}
         >
+          {(step.lowIndex === index || step.midIndex === index || step.highIndex === index) && (
+            <span className="absolute -top-6 rounded-full bg-slate-900 px-2 py-0.5 text-[9px] font-bold uppercase text-white dark:bg-slate-100 dark:text-slate-900">
+              {step.lowIndex === index ? "Low" : step.midIndex === index ? "Mid" : "High"}
+            </span>
+          )}
           <span className="text-xs font-semibold uppercase tracking-[0.25em] opacity-70">
             {index}
           </span>
@@ -85,14 +96,14 @@ function renderBoxes(step: VisualizationStep, currentStep: number) {
   );
 }
 
-function renderTree(step: VisualizationStep, currentStep: number) {
+function renderTree(step: VisualizationStep, currentStep: number, zoom: number) {
   const levels = Math.ceil(Math.log2(step.array.length + 1));
   const viewBoxHeight = Math.max(240, levels * 92);
   const radius = 18;
 
   return (
-    <div className="relative min-h-[320px] rounded-[1.75rem] border border-dashed border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-950/60">
-      <svg viewBox={`0 0 100 ${viewBoxHeight}`} className="h-full min-h-[320px] w-full overflow-visible">
+    <div className="relative min-h-[320px] overflow-auto rounded-[1.75rem] border border-dashed border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-950/60">
+      <svg viewBox={`0 0 100 ${viewBoxHeight}`} style={{ transform: `scale(${zoom})`, transformOrigin: "center" }} className="h-full min-h-[320px] w-full overflow-visible">
         {step.array.map((_, index) => {
           if (index === 0) return null;
           const parent = Math.floor((index - 1) / 2);
@@ -148,11 +159,11 @@ function renderTree(step: VisualizationStep, currentStep: number) {
   );
 }
 
-function renderGraph(step: VisualizationStep, currentStep: number) {
+function renderGraph(step: VisualizationStep, currentStep: number, zoom: number) {
   const labels = step.nodeLabels ?? step.array.map(String);
   return (
-    <div className="relative min-h-[320px] rounded-[1.75rem] border border-dashed border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-950/60">
-      <svg viewBox="0 0 100 100" className="h-full min-h-[320px] w-full overflow-visible">
+    <div className="relative min-h-[320px] overflow-auto rounded-[1.75rem] border border-dashed border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-950/60">
+      <svg viewBox="0 0 100 100" style={{ transform: `scale(${zoom})`, transformOrigin: "center" }} className="h-full min-h-[320px] w-full overflow-visible">
         {(step.edges ?? []).map(([from, to], edgeIndex) => {
           const start = graphPositions[from];
           const end = graphPositions[to];
@@ -207,6 +218,7 @@ export const VisualizationCanvas = ({
   step,
   totalSteps,
 }: VisualizationCanvasProps) => {
+  const [zoom, setZoom] = useState(1);
   if (!step) {
     return (
       <section className="flex min-h-[420px] items-center justify-center rounded-[2rem] border border-dashed border-slate-300 bg-white/60 p-8 text-center text-slate-500 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-400">
@@ -292,10 +304,17 @@ export const VisualizationCanvas = ({
 
       <div className="relative overflow-hidden p-6">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(56,189,248,0.14),_transparent_35%),radial-gradient(circle_at_bottom,_rgba(251,146,60,0.12),_transparent_30%)]" />
+        {(step.renderMode === "tree" || step.renderMode === "graph") && (
+          <div className="mb-3 flex justify-end gap-2">
+            <button type="button" aria-label="Zoom out" onClick={() => setZoom((value) => Math.max(0.6, value - 0.2))} className="flex size-9 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700"><Minus className="size-4" /></button>
+            <button type="button" aria-label="Fit to screen" onClick={() => setZoom(1)} className="h-9 rounded-lg border border-slate-200 px-3 text-xs font-medium dark:border-slate-700">Fit</button>
+            <button type="button" aria-label="Zoom in" onClick={() => setZoom((value) => Math.min(2, value + 0.2))} className="flex size-9 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700"><Plus className="size-4" /></button>
+          </div>
+        )}
         {step.renderMode === "tree"
-          ? renderTree(step, currentStep)
+          ? renderTree(step, currentStep, zoom)
           : step.renderMode === "graph"
-            ? renderGraph(step, currentStep)
+            ? renderGraph(step, currentStep, zoom)
             : renderBoxes(step, currentStep)}
         <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-slate-200 pt-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
           <span className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-amber-400" />Comparing</span>

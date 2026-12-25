@@ -12,6 +12,7 @@ import {
   getDefaultInput,
   type VisualizationStep,
 } from "./data/visualization";
+import { usePlayback } from "./hooks/usePlayback";
 
 function AppContent() {
   const [selectedAlgorithm, setSelectedAlgorithm] = useState<string>("Bubble Sort");
@@ -20,12 +21,22 @@ function AppContent() {
   const [steps, setSteps] = useState<VisualizationStep[]>(
     generateVisualizationSteps("Bubble Sort", getDefaultInput("Bubble Sort")),
   );
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [currentStep, setCurrentStep] = useState(0);
-  const [speed, setSpeed] = useState(1);
   const [targetValue, setTargetValue] = useState<number | null>(16);
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
+  const {
+    currentStep,
+    isPlaying,
+    speed,
+    setSpeed,
+    seek,
+    previous,
+    next,
+    restart,
+    first,
+    last,
+    togglePlayback,
+  } = usePlayback({ totalSteps: steps.length });
 
   const currentAlgorithmData = useMemo(
     () => algorithms.find((algorithm) => algorithm.name === selectedAlgorithm) ?? null,
@@ -35,58 +46,15 @@ function AppContent() {
   useEffect(() => {
     const defaultInput = getDefaultInput(selectedAlgorithm);
     setInputData(defaultInput);
-    setSteps(generateVisualizationSteps(selectedAlgorithm, defaultInput, selectedAlgorithm.includes("Search") ? targetValue : undefined));
-    setCurrentStep(0);
-    setIsPlaying(false);
+    setSteps(generateVisualizationSteps(selectedAlgorithm, defaultInput, selectedAlgorithm.includes("Search") ? (targetValue ?? undefined) : undefined));
+    restart();
   }, [selectedAlgorithm]);
-
-  useEffect(() => {
-    if (!isPlaying || steps.length <= 1) return;
-    if (currentStep >= steps.length - 1) {
-      setIsPlaying(false);
-      return;
-    }
-
-    const timeout = window.setTimeout(() => {
-      setCurrentStep((previousStep) =>
-        Math.min(previousStep + 1, steps.length - 1),
-      );
-    }, 900 / speed);
-
-    return () => window.clearTimeout(timeout);
-  }, [currentStep, isPlaying, speed, steps.length]);
 
   useEffect(() => {
     if (!selectedAlgorithm.includes("Search")) return;
     setSteps(generateVisualizationSteps(selectedAlgorithm, inputData, targetValue ?? undefined));
-    setCurrentStep(0);
-    setIsPlaying(false);
+    restart();
   }, [targetValue]);
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      const element = event.target as HTMLElement;
-      if (element?.matches("input, textarea, [contenteditable='true']")) return;
-      if (event.code === "Space") {
-        event.preventDefault();
-        setIsPlaying((previous) => !previous);
-      } else if (event.key === "ArrowLeft") {
-        setCurrentStep((previous) => Math.max(0, previous - 1));
-        setIsPlaying(false);
-      } else if (event.key === "ArrowRight") {
-        setCurrentStep((previous) => Math.min(steps.length - 1, previous + 1));
-        setIsPlaying(false);
-      } else if (event.key.toLowerCase() === "r") {
-        setCurrentStep(0);
-        setIsPlaying(false);
-      } else if (event.key.toLowerCase() === "f") {
-        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
-        else document.exitFullscreen?.();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [steps.length]);
 
   const activeStep = steps[currentStep] ?? null;
 
@@ -98,35 +66,7 @@ function AppContent() {
       normalizedData,
       selectedAlgorithm.includes("Search") ? (targetValue ?? undefined) : undefined,
     ));
-    setCurrentStep(0);
-    setIsPlaying(false);
-  };
-
-  const handlePlayPause = () => {
-    if (steps.length <= 1) return;
-    if (currentStep >= steps.length - 1) {
-      setCurrentStep(0);
-    }
-    setIsPlaying((previousValue) => !previousValue);
-  };
-
-  const handlePrevious = () => {
-    setIsPlaying(false);
-    setCurrentStep((previousStep) => Math.max(0, previousStep - 1));
-  };
-
-  const handleNext = () => {
-    setIsPlaying(false);
-    setCurrentStep((previousStep) => Math.min(steps.length - 1, previousStep + 1));
-  };
-
-  const handleReset = () => {
-    setCurrentStep(0);
-    setIsPlaying(false);
-  };
-  const handleSeek = (step: number) => {
-    setIsPlaying(false);
-    setCurrentStep(Math.max(0, Math.min(step, steps.length - 1)));
+    restart();
   };
 
   return (
@@ -165,16 +105,33 @@ function AppContent() {
               totalSteps={steps.length}
             />
 
+            <section className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-3 xl:grid-cols-6 dark:border-slate-800 dark:bg-slate-950">
+              {[
+                ["Step", `${currentStep + 1}/${steps.length}`],
+                ["Progress", `${steps.length > 1 ? Math.round((currentStep / (steps.length - 1)) * 100) : 0}%`],
+                ["Comparisons", activeStep?.comparisons ?? 0],
+                ["Swaps", activeStep?.swaps ?? 0],
+                ["Writes", activeStep?.writes ?? 0],
+                ["Visited", activeStep?.visited ?? 0],
+                ["Recursion", activeStep?.recursionDepth ?? 0],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-900">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">{label}</p>
+                  <p className="mt-1 font-mono text-sm font-semibold text-slate-800 dark:text-slate-100">{value}</p>
+                </div>
+              ))}
+            </section>
+
             <PlaybackControls
               currentStep={currentStep}
               isPlaying={isPlaying}
-              onNext={handleNext}
-              onPlayPause={handlePlayPause}
-              onPrevious={handlePrevious}
-              onReset={handleReset}
-              onFirst={() => handleSeek(0)}
-              onLast={() => handleSeek(steps.length - 1)}
-              onSeek={handleSeek}
+              onNext={next}
+              onPlayPause={togglePlayback}
+              onPrevious={previous}
+              onReset={restart}
+              onFirst={first}
+              onLast={last}
+              onSeek={seek}
               onSpeedChange={setSpeed}
               speed={speed}
               totalSteps={steps.length}

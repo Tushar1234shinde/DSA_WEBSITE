@@ -16,6 +16,9 @@ export interface VisualizationStep {
   writes?: number;
   visited?: number;
   recursionDepth?: number;
+  lowIndex?: number;
+  midIndex?: number;
+  highIndex?: number;
 }
 
 const defaultData = [64, 34, 25, 12, 22, 11, 90];
@@ -231,9 +234,9 @@ function binarySearchSteps(input: number[], targetValue?: number) {
   push(steps, init(arr, `Search for target ${target} in the sorted array.`));
   while (left <= right) {
     const mid = Math.floor((left + right) / 2);
-    push(steps, { array: arr, currentLine: 2, message: `Check the middle value ${arr[mid]} at index ${mid}.`, activeIndices: [mid], searchRange: [left, right] });
+    push(steps, { array: arr, currentLine: 2, message: `Compare target ${target} with middle value ${arr[mid]} at index ${mid}.`, comparedIndices: [mid], activeIndices: [mid], searchRange: [left, right], lowIndex: left, midIndex: mid, highIndex: right });
     if (arr[mid] === target) {
-      push(steps, { array: arr, currentLine: 3, message: `Target ${target} found at index ${mid}.`, foundIndex: mid, activeIndices: [mid], searchRange: [left, right] });
+      push(steps, { array: arr, currentLine: 3, message: `Target ${target} found at index ${mid}.`, foundIndex: mid, activeIndices: [mid], searchRange: [left, right], lowIndex: left, midIndex: mid, highIndex: right });
       return steps;
     }
     if (arr[mid] < target) {
@@ -545,6 +548,45 @@ function fallbackSteps(input: number[], algorithm: string) {
   return [init([...input], `${algorithm} is loaded and ready, but its custom visualization flow has not been modeled yet.`)];
 }
 
+function enrichStepStatistics(steps: VisualizationStep[], algorithm: string): VisualizationStep[] {
+  let comparisons = 0;
+  let swaps = 0;
+  let writes = 0;
+  let visited = 0;
+
+  return steps.map((step, index) => {
+    const message = step.message.toLowerCase();
+    if (step.comparedIndices?.length) comparisons += 1;
+    else if (/\b(compare|check|scan|jump)\b/.test(message) && algorithm.includes("Search")) comparisons += 1;
+
+    if (/swap|place pivot/.test(message)) swaps += 1;
+    if (/write|moved|insert|delete|pop|push|enqueue|dequeue|wrap|reverse/.test(message)) writes += 1;
+    if (/\bvisit|check index|check the middle|linear scan|dequeue node\b/.test(message) || (step.activeIndices?.length && (
+      algorithm.includes("Search") ||
+      algorithm.includes("Traversal") ||
+      algorithm.includes("Search") ||
+      algorithm.includes("Dijkstra")
+    ))) visited += step.activeIndices?.length ?? 0;
+
+    let recursionDepth = step.recursionDepth ?? 0;
+    if (algorithm === "Quick Sort" || algorithm === "Merge Sort") {
+      if (step.searchRange) {
+        const rangeLength = Math.max(1, step.searchRange[1] - step.searchRange[0] + 1);
+        recursionDepth = Math.max(1, Math.ceil(Math.log2(Math.max(1, step.array.length / rangeLength))) + 1);
+      }
+    }
+
+    return {
+      ...step,
+      comparisons,
+      swaps,
+      writes,
+      visited,
+      recursionDepth,
+    };
+  });
+}
+
 export function getDefaultInput(algorithm: string | null) {
   switch (algorithm) {
     case "Binary Search":
@@ -574,33 +616,35 @@ export function getDefaultInput(algorithm: string | null) {
 
 export function generateVisualizationSteps(algorithm: string | null, input: number[], targetValue?: number) {
   const safeInput = input.length > 0 ? input : getDefaultInput(algorithm);
+  let steps: VisualizationStep[];
   switch (algorithm) {
-    case "Bubble Sort": return bubbleSortSteps(safeInput);
-    case "Insertion Sort": return insertionSortSteps(safeInput);
-    case "Selection Sort": return selectionSortSteps(safeInput);
-    case "Quick Sort": return quickSortSteps(safeInput);
-    case "Merge Sort": return mergeSortSteps(safeInput);
-    case "Binary Search": return binarySearchSteps(safeInput, targetValue);
-    case "Linear Search": return linearSearchSteps(safeInput, targetValue);
-    case "Jump Search": return jumpSearchSteps(safeInput, targetValue);
-    case "Array Traversal": return arrayTraversalSteps(safeInput);
-    case "Array Rotation": return arrayRotationSteps(safeInput);
-    case "Kadane's Algorithm": return kadaneSteps(safeInput);
-    case "Insert Node": return insertNodeSteps(safeInput);
-    case "Delete Node": return deleteNodeSteps(safeInput);
-    case "Reverse List": return reverseListSteps(safeInput);
-    case "Push Operation": return pushOperationSteps(safeInput);
-    case "Pop Operation": return popOperationSteps(safeInput);
-    case "Stack Applications": return stackApplicationsSteps(safeInput);
-    case "Enqueue": return enqueueSteps(safeInput);
-    case "Dequeue": return dequeueSteps(safeInput);
-    case "Circular Queue": return circularQueueSteps(safeInput);
-    case "Binary Tree Traversal": return binaryTreeTraversalSteps(safeInput);
-    case "BST Insert": return bstInsertSteps(safeInput);
-    case "BST Search": return bstSearchSteps(safeInput);
-    case "Breadth-First Search": return breadthFirstSearchSteps(safeInput);
-    case "Depth-First Search": return depthFirstSearchSteps(safeInput);
-    case "Dijkstra's Algorithm": return dijkstraSteps(safeInput);
-    default: return fallbackSteps(safeInput, algorithm ?? "Algorithm");
+    case "Bubble Sort": steps = bubbleSortSteps(safeInput); break;
+    case "Insertion Sort": steps = insertionSortSteps(safeInput); break;
+    case "Selection Sort": steps = selectionSortSteps(safeInput); break;
+    case "Quick Sort": steps = quickSortSteps(safeInput); break;
+    case "Merge Sort": steps = mergeSortSteps(safeInput); break;
+    case "Binary Search": steps = binarySearchSteps(safeInput, targetValue); break;
+    case "Linear Search": steps = linearSearchSteps(safeInput, targetValue); break;
+    case "Jump Search": steps = jumpSearchSteps(safeInput, targetValue); break;
+    case "Array Traversal": steps = arrayTraversalSteps(safeInput); break;
+    case "Array Rotation": steps = arrayRotationSteps(safeInput); break;
+    case "Kadane's Algorithm": steps = kadaneSteps(safeInput); break;
+    case "Insert Node": steps = insertNodeSteps(safeInput); break;
+    case "Delete Node": steps = deleteNodeSteps(safeInput); break;
+    case "Reverse List": steps = reverseListSteps(safeInput); break;
+    case "Push Operation": steps = pushOperationSteps(safeInput); break;
+    case "Pop Operation": steps = popOperationSteps(safeInput); break;
+    case "Stack Applications": steps = stackApplicationsSteps(safeInput); break;
+    case "Enqueue": steps = enqueueSteps(safeInput); break;
+    case "Dequeue": steps = dequeueSteps(safeInput); break;
+    case "Circular Queue": steps = circularQueueSteps(safeInput); break;
+    case "Binary Tree Traversal": steps = binaryTreeTraversalSteps(safeInput); break;
+    case "BST Insert": steps = bstInsertSteps(safeInput); break;
+    case "BST Search": steps = bstSearchSteps(safeInput); break;
+    case "Breadth-First Search": steps = breadthFirstSearchSteps(safeInput); break;
+    case "Depth-First Search": steps = depthFirstSearchSteps(safeInput); break;
+    case "Dijkstra's Algorithm": steps = dijkstraSteps(safeInput); break;
+    default: steps = fallbackSteps(safeInput, algorithm ?? "Algorithm");
   }
+  return enrichStepStatistics(steps, algorithm ?? "");
 }
