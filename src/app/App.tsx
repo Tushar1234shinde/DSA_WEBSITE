@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ThemeProvider } from "./contexts/ThemeContext";
+import { MotionConfig } from "motion/react";
+import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import { Navbar } from "./components/Navbar";
 import { Sidebar } from "./components/Sidebar";
 import { InputSection } from "./components/InputSection";
@@ -12,15 +14,17 @@ import {
   getDefaultInput,
   type VisualizationStep,
 } from "./data/visualization";
+import { getDefaultOperation, operationNeedsTarget, type InteractiveOperation } from "./data/interactiveOperations";
 import { usePlayback } from "./hooks/usePlayback";
 import { LearningMode } from "./components/LearningMode";
-import { ComparisonWorkspace } from "./components/ComparisonWorkspace";
-import { ProgressDashboard } from "./components/ProgressDashboard";
 import { useLearningProgress } from "./hooks/useLearningProgress";
 import { useActivityTracker } from "./hooks/useActivityTracker";
 import { type QuizAttempt } from "./data/learningStorage";
 import { useTheme } from "./contexts/ThemeContext";
 import { getAchievements } from "./components/Achievements";
+
+const ComparisonWorkspace = lazy(() => import("./components/ComparisonWorkspace").then((module) => ({ default: module.ComparisonWorkspace })));
+const ProgressDashboard = lazy(() => import("./components/ProgressDashboard").then((module) => ({ default: module.ProgressDashboard })));
 
 function AppContent() {
   const { theme, toggleTheme } = useTheme();
@@ -29,7 +33,13 @@ function AppContent() {
   const [selectedAlgorithm, setSelectedAlgorithm] = useState<string>(savedSession?.algorithm ?? learning.progress.preferences.lastAlgorithm ?? "Bubble Sort");
   const [searchQuery, setSearchQuery] = useState("");
   const [inputData, setInputData] = useState<number[]>(savedSession?.input ?? getDefaultInput(selectedAlgorithm));
-  const [steps, setSteps] = useState<VisualizationStep[]>(generateVisualizationSteps(selectedAlgorithm, inputData, savedSession?.target ?? undefined));
+  const [operation, setOperation] = useState<InteractiveOperation>(() => savedSession?.operation ?? getDefaultOperation(selectedAlgorithm));
+  const [steps, setSteps] = useState<VisualizationStep[]>(generateVisualizationSteps(
+    selectedAlgorithm,
+    inputData,
+    operationNeedsTarget(selectedAlgorithm, operation) ? savedSession?.target ?? undefined : undefined,
+    operation,
+  ));
   const [targetValue, setTargetValue] = useState<number | null>(savedSession ? savedSession.target : 16);
   const [leftCollapsed, setLeftCollapsed] = useState(learning.progress.preferences.sidebarCollapsed);
   const [rightCollapsed, setRightCollapsed] = useState(learning.progress.preferences.detailsCollapsed);
@@ -107,22 +117,26 @@ function AppContent() {
     if (savedSession && selectedAlgorithm === savedSession.algorithm && sessionId === initialSessionId.current) return;
     const pending = resumePending.current;
     if (pending?.algorithm === selectedAlgorithm) {
+      const restoredOperation = pending.operation ?? getDefaultOperation(selectedAlgorithm);
+      setOperation(restoredOperation);
       setInputData(pending.input);
       setTargetValue(pending.target);
-      setSteps(generateVisualizationSteps(selectedAlgorithm, [...pending.input], pending.target ?? undefined));
+      setSteps(generateVisualizationSteps(selectedAlgorithm, [...pending.input], pending.target ?? undefined, restoredOperation));
       resumePending.current = null;
       restart();
       return;
     }
     const defaultInput = getDefaultInput(selectedAlgorithm);
+    const defaultOperation = getDefaultOperation(selectedAlgorithm);
+    setOperation(defaultOperation);
     setInputData(defaultInput);
-    setSteps(generateVisualizationSteps(selectedAlgorithm, defaultInput, selectedAlgorithm.includes("Search") ? (targetValue ?? undefined) : undefined));
+    setSteps(generateVisualizationSteps(selectedAlgorithm, defaultInput, operationNeedsTarget(selectedAlgorithm, defaultOperation) ? (targetValue ?? undefined) : undefined, defaultOperation));
     restart();
   }, [selectedAlgorithm]);
 
   useEffect(() => {
-    if (!selectedAlgorithm.includes("Search")) return;
-    setSteps(generateVisualizationSteps(selectedAlgorithm, inputData, targetValue ?? undefined));
+    if (!operationNeedsTarget(selectedAlgorithm, operation)) return;
+    setSteps(generateVisualizationSteps(selectedAlgorithm, inputData, targetValue ?? undefined, operation));
     setSessionId(`${Date.now()}-${Math.random().toString(36).slice(2)}`);
     restart();
   }, [targetValue]);
@@ -145,10 +159,11 @@ function AppContent() {
       algorithm: selectedAlgorithm,
       step: currentStep,
       input: [...inputData],
-      target: selectedAlgorithm.includes("Search") ? targetValue : null,
+      target: operationNeedsTarget(selectedAlgorithm, operation) ? targetValue : null,
+      operation,
       language: localStorage.getItem("dsa-code-language") ?? "Pseudocode",
     });
-  }, [currentStep, inputData, selectedAlgorithm, sessionId, targetValue, sessionTouched]);
+  }, [currentStep, inputData, operation, selectedAlgorithm, sessionId, targetValue, sessionTouched]);
 
   useEffect(() => {
     learning.updatePreferences({
@@ -181,15 +196,17 @@ function AppContent() {
 
   const activeStep = steps[currentStep] ?? null;
 
-  const handleVisualize = (data: number[]) => {
+  const handleVisualize = (data: number[], selectedOperation: InteractiveOperation) => {
     setSessionTouched(true);
     setRestoreStep(0);
     const normalizedData = data.length > 0 ? data : getDefaultInput(selectedAlgorithm);
+    setOperation(selectedOperation);
     setInputData(normalizedData);
     setSteps(generateVisualizationSteps(
       selectedAlgorithm,
       normalizedData,
-      selectedAlgorithm.includes("Search") ? (targetValue ?? undefined) : undefined,
+      operationNeedsTarget(selectedAlgorithm, selectedOperation) ? (targetValue ?? undefined) : undefined,
+      selectedOperation,
     ));
     setSessionId(`${Date.now()}-${Math.random().toString(36).slice(2)}`);
     learning.visitAlgorithm(selectedAlgorithm);
@@ -217,9 +234,11 @@ function AppContent() {
     setSessionId(session.sessionId ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
     resumePending.current = session;
     if (selectedAlgorithm === session.algorithm) {
+      const restoredOperation = session.operation ?? getDefaultOperation(session.algorithm);
+      setOperation(restoredOperation);
       setInputData([...session.input]);
       setTargetValue(session.target);
-      setSteps(generateVisualizationSteps(session.algorithm, [...session.input], session.target ?? undefined));
+      setSteps(generateVisualizationSteps(session.algorithm, [...session.input], operationNeedsTarget(session.algorithm, restoredOperation) ? session.target ?? undefined : undefined, restoredOperation));
       resumePending.current = null;
     } else {
       setSelectedAlgorithm(session.algorithm);
@@ -270,6 +289,9 @@ function AppContent() {
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#F8FAFC] text-slate-900 transition-colors dark:bg-[#080D19] dark:text-slate-100">
       {achievementNotice && <div role="status" className="fixed right-4 top-20 z-50 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800 shadow-lg dark:border-amber-500/30 dark:bg-slate-900 dark:text-amber-300">{achievementNotice}</div>}
+      <a href="#main-content" className="sr-only z-[100] rounded-lg bg-blue-700 px-4 py-3 text-sm font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
+        Skip to main content
+      </a>
       <Navbar searchQuery={searchQuery} onSearchChange={setSearchQuery} />
       <div className="border-b border-slate-200 bg-white px-4 dark:border-slate-800 dark:bg-slate-950">
         <div className="mx-auto flex max-w-[1200px] gap-1">
@@ -278,6 +300,7 @@ function AppContent() {
               key={mode}
               type="button"
               onClick={() => changeWorkspace(mode)}
+              aria-pressed={workspaceMode === mode}
               className={`border-b-2 px-4 py-3 text-sm font-semibold ${workspaceMode === mode ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500"}`}
             >
               {mode === "Compare" ? "Compare Algorithms" : mode === "Progress" ? "My Progress" : "Visualizer"}
@@ -295,32 +318,39 @@ function AppContent() {
           onToggleBookmark={learning.toggleBookmark}
         />}
 
-        <main className="min-w-0 flex-1 p-3 md:p-5 xl:p-6">
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 p-3 md:p-5 xl:p-6">
           {workspaceMode === "Progress" ? (
-            <ProgressDashboard
-              progress={learning.progress}
-              stats={learning.stats}
-              storageError={learning.storageError}
-              onResume={resumeAlgorithm}
-              onRemoveBookmark={learning.toggleBookmark}
-              onImport={learning.importProgress}
-              onResetProgress={learning.resetProgress}
-              onResetPreferences={restoreDefaultPreferences}
-              onCategoryOpen={resumeAlgorithm}
-            />
+            <Suspense fallback={<div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-950" role="status">Loading progress dashboard...</div>}>
+              <ProgressDashboard
+                progress={learning.progress}
+                stats={learning.stats}
+                storageError={learning.storageError}
+                onResume={resumeAlgorithm}
+                onRemoveBookmark={learning.toggleBookmark}
+                onImport={learning.importProgress}
+                onResetProgress={learning.resetProgress}
+                onResetPreferences={restoreDefaultPreferences}
+                onCategoryOpen={resumeAlgorithm}
+              />
+            </Suspense>
           ) : workspaceMode === "Compare" ? (
-            <div className="mx-auto max-w-[1500px]"><ComparisonWorkspace /></div>
+            <div className="mx-auto max-w-[1500px]">
+              <Suspense fallback={<div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-950" role="status">Loading comparison workspace...</div>}>
+                <ComparisonWorkspace />
+              </Suspense>
+            </div>
           ) : (
           <div className="mx-auto flex max-w-[1200px] flex-col gap-4">
             <div className="flex items-center justify-between">
-              <button type="button" onClick={() => setLeftCollapsed((value) => !value)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium dark:border-slate-700">
+              <button type="button" aria-expanded={!leftCollapsed} onClick={() => setLeftCollapsed((value) => !value)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium dark:border-slate-700">
                 {leftCollapsed ? "Show" : "Hide"} algorithms
               </button>
-              <button type="button" onClick={() => setRightCollapsed((value) => !value)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium dark:border-slate-700">
+              <button type="button" aria-expanded={!rightCollapsed} onClick={() => setRightCollapsed((value) => !value)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium dark:border-slate-700">
                 {rightCollapsed ? "Show" : "Hide"} details
               </button>
               <button
                 type="button"
+                aria-pressed={learning.progress.statuses[selectedAlgorithm] === "Completed"}
                 onClick={() => learning.setStatus(selectedAlgorithm, learning.progress.statuses[selectedAlgorithm] === "Completed" ? "Not Started" : "Completed")}
                 className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium dark:border-slate-700"
               >
@@ -331,6 +361,8 @@ function AppContent() {
               algorithm={selectedAlgorithm}
               initialData={inputData}
               onVisualize={handleVisualize}
+              operation={operation}
+              onOperationChange={setOperation}
               targetValue={targetValue}
               onTargetChange={handleTargetChange}
             />
@@ -414,7 +446,11 @@ function AppContent() {
 export default function App() {
   return (
     <ThemeProvider>
-      <AppContent />
+      <MotionConfig reducedMotion="user">
+        <AppErrorBoundary>
+          <AppContent />
+        </AppErrorBoundary>
+      </MotionConfig>
     </ThemeProvider>
   );
 }

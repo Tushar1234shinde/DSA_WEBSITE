@@ -131,6 +131,7 @@ describe("search visualization correctness", () => {
       } else {
         expect(final.foundIndex).toBeUndefined();
         expect(final.message.toLowerCase()).toContain("not found");
+        expect(final.explanation?.why).toContain("No remaining element");
       }
       if (algorithm === "Linear Search") expect(steps[0].array).toEqual(input);
       for (const step of steps) {

@@ -2,7 +2,7 @@
 
 ## Scope and result
 
-Audited all 26 topics listed by `algorithmCategories` in `src/app/data/algorithms.ts`, their generated visualization traces, educational samples, and the tested playback/comparison/progress paths. Existing features and the React/TypeScript/Vite/Tailwind/Motion architecture were retained. No Phase 8 work, deployment, commit, or push was performed.
+The Phase 7 audit covered all 26 topics listed by `algorithmCategories` in `src/app/data/algorithms.ts`, their generated visualization traces, educational samples, and tested playback/comparison/progress paths. The Phase 8 addendum below records subsequent production-readiness implementation and verification. Existing features and the React/TypeScript/Vite/Tailwind/Motion architecture were retained; no deployment, commit, or push was performed.
 
 The audit combines source review, deterministic tests, and limited browser checks; it is not a proof of every possible trace or input. Data-structure topics are fixed demonstrations, not general-purpose implementations. The table describes exactly what was exercised.
 
@@ -106,3 +106,42 @@ Browser coverage was not exhaustive: import/export and reset confirmation, all c
 - Browser import/export/reset flows and comprehensive end-to-end coverage remain unverified; supported behavior has focused storage tests but not a full browser suite.
 - The production bundle-size advisory remains. No unrelated optimization was attempted.
 - npm reported dependency audit findings during test-tool installation (1 low, 7 moderate, 5 high, 4 critical); no dependency remediation was performed in this phase.
+
+## Phase 8 addendum — production readiness
+
+### Changes and defects fixed
+
+- Added prediction generation for meaningful modeled operations across the supported traces, rather than limiting question generation to Bubble Sort and Binary Search. Questions derive choices from the current and next execution states; scoring remains keyed to attempt/session/step identity. The results view now uses the existing Radix Dialog primitive, with a title/description and focus-managed modal semantics. Answer feedback is announced through a polite status region.
+- Added operation controls for arrays (insert/delete/update/traverse), linked lists (head/tail/position insert/delete, search and traversal), stacks (push/pop/peek/clear), queues (enqueue/dequeue/front/clear), BSTs (insert/delete/search/traversal), and graphs (node/edge editing, start-node selection, BFS/DFS and weighted Dijkstra). The models are interactive teaching traces, not production collection implementations.
+- Invalid array/list positions now produce explicit invalid-operation traces instead of silently clamping. Missing/invalid search targets are blocked before visualization; graph labels/edges and supported numeric bounds are validated.
+- Graph randomization now emits predictable numeric labels and a valid connected chain (weighted for Dijkstra), avoiding stale edge references. Random dataset size now stays in the slider's supported range. The “not found” explanation is checked before the generic “found” explanation.
+- Added a focus-forwarding Radix overlay wrapper after the Predict results dialog surfaced a React ref warning. No dependencies were added for these changes.
+
+### Final automated results
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit` | Passed. |
+| `npm run test:run` | 8 files, 59 tests passed. |
+| `npm run test:coverage` | 8 files, 59 tests passed; all-source coverage 29.57% statements/lines, 81.52% branches, 78.30% functions. |
+| `npm run build` | Passed. |
+
+Coverage includes the application's full `src/**/*.{ts,tsx}` source, excluding only test files, test setup, and the generated Vite environment declaration. The low statement percentage is primarily untested UI/hook code, not an assertion that the whole UI is covered. No production files were excluded to inflate the result. The expected storage-test stderr covers intentionally malformed JSON and quota-error paths.
+
+### Production bundle
+
+The Phase 7 build recorded one 533.44 kB minified warning chunk. A pre-split Phase 8 build measured a 563.72 kB entry (166.35 kB gzip). The final build emits a 387.64 kB entry (114.77 kB gzip), 143.36 kB React vendor (45.98 kB gzip), and 24.45 kB Tailwind-merge vendor (7.77 kB gzip), for **555.45 kB / 168.52 kB gzip of initial JavaScript**. Compare (22.95 kB / 6.35 kB gzip) and Progress (19.56 kB / 5.36 kB gzip) are deferred; full JavaScript output totals **597.96 kB / 180.23 kB gzip**. These measurements show workspace deferral and no >500 kB chunk warning, not a reduction in total shipped JavaScript. The warning threshold was not increased.
+
+### Browser verification
+
+The production preview ran on an isolated local origin. Visualizer, Compare, and My Progress were checked at 320x568, 375x812, 390x844, 768x1024, 1024x768, 1366x768, 1440x900, and 1920x1080 in both light and dark themes (48 workspace/theme/viewport combinations); no page-level horizontal overflow was observed. Screenshots were captured for the three workspaces. Additional checks exercised a complete Predict attempt and accessible results dialog, graph randomization, missing-target validation, bookmark persistence, and isolated local-progress flows.
+
+On the isolated preview origin, valid progress JSON restored a saved session/bookmark; malformed JSON displayed a validation error and did not overwrite stored progress; a file larger than 2 MB was rejected without mutation; cancelling reset preserved data; confirmed reset cleared the learning record; and an unrelated localStorage key remained unchanged. Browser export displayed “Progress exported,” but the integrated browser did not expose a download event to verify the downloaded file bytes. The browser check therefore does not claim export-file integrity.
+
+### Accessibility, performance, and outstanding verification
+
+- Implemented the skip link, visible focus styling, reduced-motion handling, labeled controls, visualization announcements, accessible legend, error recovery, and a Radix results dialog with a programmatic name and description. Browser layout checks are not a WCAG audit.
+- Lighthouse and axe were unavailable, so no Lighthouse performance/accessibility/SEO scores or automated accessibility scores are claimed. Color-contrast review, exhaustive keyboard/focus-restoration testing, and screen-reader testing remain manual work.
+- Browser testing did not cover every topic/operation, all seven requested end-to-end journeys, cross-tab synchronization, hidden-tab timer cleanup, or all export/download browser behaviors. These remain unverified in a real browser.
+- Stability is reviewed from source but still cannot be identity-tested while equal numeric elements have no distinct key identity. Non-editor topics such as Array Rotation, Kadane's Algorithm, and Stack Applications remain labeled demonstrations. Linked-list, stack/queue, tree, and graph editing uses numeric teaching models and does not provide production collection semantics or arbitrary graph component traversal.
+- Java/C++/Python verification remains as described in the Phase 7 audit; no additional language runtimes were compiled in Phase 8.

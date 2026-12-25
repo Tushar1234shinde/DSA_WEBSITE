@@ -11,6 +11,18 @@ export interface LearningSession {
   step: number;
   input: number[];
   target: number | null;
+  operation?: {
+    action: string;
+    position?: "head" | "tail" | "position";
+    index?: number;
+    value?: number;
+    startNode?: number;
+    from?: number;
+    to?: number;
+    weight?: number;
+    traversal?: "preorder" | "inorder" | "postorder";
+    edges?: string;
+  };
   language: string;
   updatedAt: string;
 }
@@ -108,6 +120,13 @@ export function validateLearningProgress(value: unknown): value is LearningProgr
   const topicNames = new Set(algorithmCategories.flatMap((category) => category.items));
   const preferences = value.preferences;
   const session = value.lastSession as Record<string, unknown> | null;
+  const sessionOperation = session?.operation;
+  const sessionOperationValid = sessionOperation === undefined || (isRecord(sessionOperation)
+    && typeof sessionOperation.action === "string"
+    && (sessionOperation.position === undefined || ["head", "tail", "position"].includes(String(sessionOperation.position)))
+    && ["index", "value", "startNode", "from", "to", "weight"].every((key) => sessionOperation[key] === undefined || (typeof sessionOperation[key] === "number" && Number.isSafeInteger(sessionOperation[key])))
+    && (sessionOperation.traversal === undefined || ["preorder", "inorder", "postorder"].includes(String(sessionOperation.traversal)))
+    && (sessionOperation.edges === undefined || (typeof sessionOperation.edges === "string" && sessionOperation.edges.length <= 1000)));
   const statusesValid = Object.entries(value.statuses).every(([name, status]) =>
     topicNames.has(name) && (status === "Not Started" || status === "In Progress" || status === "Completed"));
   const activityValid = Object.entries(value.activity).every(([date, entry]) =>
@@ -126,6 +145,7 @@ export function validateLearningProgress(value: unknown): value is LearningProgr
     && Number.isInteger(session.step) && Number(session.step) >= 0
     && Array.isArray(session.input) && session.input.length <= 50 && session.input.every((item) => typeof item === "number" && Number.isFinite(item))
     && (session.target === null || typeof session.target === "number")
+    && sessionOperationValid
     && typeof session.language === "string" && typeof session.updatedAt === "string");
   return statusesValid && activityValid && preferenceValid && sessionValid
     && value.bookmarks.every((item) => typeof item === "string" && topicNames.has(item))

@@ -25,8 +25,23 @@ describe("versioned learning progress storage", () => {
     const storage = new MemoryStorage();
     const progress = createEmptyProgress();
     progress.bookmarks = ["Bubble Sort"];
+    progress.lastSession = {
+      algorithm: "Breadth-First Search",
+      step: 2,
+      input: [0, 1, 2],
+      target: null,
+      operation: { action: "bfs", startNode: 1, edges: "0-1, 1-2" },
+      language: "Pseudocode",
+      updatedAt: new Date().toISOString(),
+    };
     writeLearningProgress(progress, storage);
     expect(readLearningProgress(storage).bookmarks).toEqual(["Bubble Sort"]);
+    expect(readLearningProgress(storage).lastSession?.operation).toEqual(progress.lastSession?.operation);
+
+    const invalidOperation = JSON.parse(JSON.stringify(progress)) as Record<string, unknown>;
+    const invalidSession = invalidOperation.lastSession as Record<string, unknown>;
+    invalidSession.operation = { action: "bfs", startNode: Number.NaN };
+    expect(() => parseLearningProgress(JSON.stringify(invalidOperation))).toThrow(/invalid structure/);
 
     const legacy: Record<string, unknown> = { ...createEmptyProgress(), version: 1 };
     delete legacy.completedAt;

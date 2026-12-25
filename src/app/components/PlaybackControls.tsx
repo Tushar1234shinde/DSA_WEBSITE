@@ -110,6 +110,7 @@ export const PlaybackControls = ({
           </span>
           <Slider
             value={[speed]}
+            aria-label="Playback speed"
             onValueChange={(value) => onSpeedChange(value[0])}
             min={0.25}
             max={4}

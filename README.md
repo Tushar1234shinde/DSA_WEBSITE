@@ -1,159 +1,96 @@
-# DSA Website
+# DSA Visualizer Lab
 
-A modern Data Structures and Algorithms visualizer built with React, Vite, Tailwind CSS, and Motion. The project is designed to help learners understand algorithm flow through step-by-step playback, animated transitions, pseudo-code highlighting, and topic-specific visual layouts.
+DSA Visualizer Lab is an interactive learning site for tracing data structures and algorithms. Learners can provide numeric input, step through modeled operations, inspect counters and pseudocode, and keep progress in browser storage.
 
-## Live Demo
+**Live demo:** https://dsawebsite-six.vercel.app/ · **GitHub:** https://github.com/Tushar1234shinde/DSA_WEBSITE
 
-Deployed app: https://dsawebsite-six.vercel.app/
+## Features
 
-## Project Overview
+- Animated step playback with play/pause, previous/next, restart, first/last, seeking, and 0.25x-4x speed.
+- Keyboard controls: Space plays/pauses, Left/Right moves one step, R restarts, F enters/exits visualization fullscreen, and Escape exits fullscreen. Shortcuts are ignored in editable fields and focused controls. Ctrl/Cmd+K focuses algorithm search.
+- Per-step comparisons, swaps, writes, visits, recursion depth, and progress statistics.
+- Search range and low/mid/high pointer states, tree and graph zoom, and fit controls.
+- Light/dark themes, collapsible algorithm/details panels, responsive layouts, and bookmarks.
+- Watch and Predict learning modes. Questions use modeled execution states; a question is shown only when the current trace has a meaningful supported decision.
+- Comparison workspace with independent dataset copies and completion reports.
+- My Progress dashboard with local session restoration, quiz analytics, achievements, preferences, and JSON import/export.
+- Interactive operations for arrays, linked lists, stacks, queues, BSTs, and graph traversal/editing. Inputs are validated and invalid graph edges are reported in the visualization.
+- Reduced-motion support, visible keyboard focus, a skip link, accessible control labels, and a rendering error recovery screen.
 
-This project turns common DSA topics into interactive visual explanations. Users can choose an algorithm from the sidebar, provide custom input data, and play each step of the algorithm using animation controls.
+## Supported algorithms and topics
 
-The application includes:
+| Area | Topics |
+|---|---|
+| Arrays | Array Traversal, Array Rotation, Kadane's Algorithm |
+| Linked lists | Insert Node, Delete Node, Reverse List |
+| Stacks | Push Operation, Pop Operation, Stack Applications |
+| Queues | Enqueue, Dequeue, Circular Queue |
+| Trees | Binary Tree Traversal, BST Insert, BST Search |
+| Graphs | Breadth-First Search, Depth-First Search, Dijkstra's Algorithm |
+| Sorting | Bubble Sort, Quick Sort, Merge Sort, Insertion Sort, Selection Sort |
+| Searching | Linear Search, Binary Search, Jump Search |
 
-- Sorting algorithm playback with animated comparisons and swaps
-- Searching algorithm playback with step-by-step target tracking
-- Array, linked list, stack, and queue demonstrations
-- Tree visualizations with hierarchy-style rendering
-- Graph visualizations with node-edge layouts
-- Pseudo-code highlighting synchronized with the current step
-- Light and dark theme support
+Interactive operation controls are available for the array, linked-list, stack, queue, tree, and graph topics where modeled. Array Rotation, Kadane's Algorithm, and Stack Applications remain algorithm demonstrations rather than general-purpose editors. Linked-list and stack/queue displays use compact numeric sequences; graph editing supports up to 12 unique numeric node labels.
 
-## Supported Topics
+## Technology
 
-### Arrays
+- React 18, TypeScript, Vite
+- Tailwind CSS 4 and Motion
+- Radix UI primitives and Lucide icons
+- Vitest, Testing Library, and jsdom
 
-- Array Traversal
-- Array Rotation
-- Kadane's Algorithm
+## Architecture
 
-### Linked List
+- `src/app/App.tsx` composes the workspaces, playback, progress state, and lazy-loaded Compare/Progress screens.
+- `src/app/data/visualization.ts` generates algorithm traces and cumulative statistics.
+- `src/app/data/interactiveOperations.ts` generates validated data-structure operations and graph/tree state snapshots.
+- `src/app/data/educational.ts` contains language samples and operation-to-code highlighting mappings.
+- `src/app/hooks/` contains playback, comparison playback, learning progress, and activity tracking.
+- `src/app/components/` contains the responsive UI and visualization renderers.
+- `src/app/data/learningStorage.ts` defines the validated, versioned browser-storage schema.
 
-- Insert Node
-- Delete Node
-- Reverse List
+## Setup
 
-### Stack
-
-- Push Operation
-- Pop Operation
-- Stack Applications
-
-### Queue
-
-- Enqueue
-- Dequeue
-- Circular Queue
-
-### Trees
-
-- Binary Tree Traversal
-- BST Insert
-- BST Search
-
-### Graphs
-
-- Breadth-First Search
-- Depth-First Search
-- Dijkstra's Algorithm
-
-### Sorting Algorithms
-
-- Bubble Sort
-- Quick Sort
-- Merge Sort
-- Insertion Sort
-- Selection Sort
-
-### Searching Algorithms
-
-- Linear Search
-- Binary Search
-- Jump Search
-
-## Tech Stack
-
-- React 18
-- Vite
-- TypeScript
-- Tailwind CSS
-- Motion
-- Radix UI
-- Lucide React
-
-## Key Features
-
-- Interactive playback controls for play, pause, next, previous, reset, and speed adjustment
-- Dynamic input handling with manual input and random dataset generation
-- Responsive layout for desktop and smaller screens
-- Visual differentiation for active, compared, visited, found, pivot, and sorted states
-- Dedicated render modes for box-based, tree-based, and graph-based visualizations
-
-## Project Structure
-
-```text
-src/
-  app/
-    components/      UI and visualization components
-    contexts/        Theme context
-    data/            Algorithm metadata and visualization step generation
-  styles/            Global theme and Tailwind styling
-  main.tsx           App entry point
-```
-
-## Getting Started
-
-### 1. Install dependencies
+Requires Node.js and npm.
 
 ```bash
 npm install
-```
-
-### 2. Start the development server
-
-```bash
 npm run dev
 ```
 
-### 3. Build for production
+## npm scripts
 
-```bash
-npm run build
-```
+| Script | Purpose |
+|---|---|
+| `npm run dev` | Start the Vite development server. |
+| `npm run build` | Create the production build in `dist/`. |
+| `npm run preview` | Serve the production build locally. |
+| `npm test` | Run Vitest in watch mode. |
+| `npm run test:run` | Run the complete test suite once. |
+| `npm run test:coverage` | Run tests and report V8 coverage across production TypeScript/TSX source. |
+| `npx tsc --noEmit` | Run the TypeScript compiler without emitting files. |
 
-### 4. Preview the production build
+## Tests and coverage
 
-```bash
-npm run preview
-```
+The current suite includes 59 deterministic tests across 8 files for sorting/searching traces, interactive data-structure operations, prediction questions, playback hooks, learning storage, and educational samples. The latest full-source coverage run measured 29.57% statements, 81.52% branches, and 78.30% functions. Coverage includes all `src/**/*.{ts,tsx}` production and application source; only test files, test setup, and the generated Vite environment declaration are excluded. The low statement percentage reflects UI modules without dedicated tests; it is not presented as behavioral completeness. See `PRODUCTION_READINESS.md` for measured results and manual browser scope.
 
-## How It Works
+## Learning data
 
-Each supported algorithm is mapped to a step generator inside the project data layer. These generators produce a sequence of visualization states. Every state includes the current data snapshot, active indices, highlighted nodes, explanatory message, and pseudo-code line number. The UI consumes those steps and animates the selected structure accordingly.
+Learning state is stored in this browser under `dsa-learning-progress`; it is not uploaded or synchronized between devices. The schema validates imported JSON and migrates version 1 records. Exports are JSON, imports are limited to 2 MB, and resetting progress requires confirmation. Corrupt stored progress is retained in a recovery key when browser storage permits. Browser storage may be cleared by the user or browser.
 
-## Use Cases
+## Known limitations
 
-- Learning DSA concepts visually
-- Teaching algorithms in classrooms or presentations
-- Practicing step-by-step algorithm tracing
-- Demonstrating the difference between data structures and algorithm behavior
+- The visualization uses numeric input; it does not preserve identity for equal keys, so stability cannot be demonstrated with tagged records.
+- Graph editing is limited to 12 unique numeric labels and the graph trace displays only the component reachable from its selected start node.
+- Linked-list, stack, and queue operations are visual teaching models, not reusable collection libraries with capacity/overflow configuration.
+- Some topics have demonstrations rather than general-purpose operation editors; the UI labels those topics.
+- The code viewer highlights only operations with a matching language-sample mapping. Some newly interactive mutations do not have a dedicated source line in the existing educational samples.
+- Manual accessibility checks cannot establish WCAG conformance; see the readiness report for coverage and tooling limitations.
 
-## Deployment
+## Author
 
-This project is deployed on Vercel:
+**Tushar Shinde**
 
-https://dsawebsite-six.vercel.app/
+Portfolio: https://tushar-portfolio-2027.vercel.app/
 
-## Future Improvements
-
-- More advanced linked list rendering with arrow-based node connections
-- More accurate tree insertion and balancing visuals
-- Richer graph edge weights and path highlighting
-- Additional algorithms and traversal modes
-- User-selected targets for searching algorithms
-
-## Author Notes
-
-This project started as a UI-based DSA platform idea and was expanded into a working educational visualizer with playable algorithm flows and structure-aware rendering.
-
+LinkedIn: https://www.linkedin.com/in/tushar-shinde-link/

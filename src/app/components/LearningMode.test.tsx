@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createPredictionQuestion } from "../data/predictQuestions";
 import { generateVisualizationSteps } from "../data/visualization";
@@ -37,6 +37,7 @@ describe("Predict Mode", () => {
 
   it("scores one answer once and restores the session score without duplicate credit", () => {
     const first = renderLearningMode();
+    expect(screen.queryByText(question.explanation)).toBeNull();
     const answerButtons = screen.getAllByRole("button").filter((button) => /^[A-D]\. /.test(button.textContent ?? ""));
     fireEvent.click(answerButtons[question.correctIndex]);
     expect(first.onQuizAttempt).toHaveBeenCalledTimes(1);
@@ -55,6 +56,27 @@ describe("Predict Mode", () => {
     expect(second.onQuizAttempt).not.toHaveBeenCalled();
   });
 
+  it("records a skipped question once without exposing the answer beforehand", () => {
+    const result = renderLearningMode();
+    expect(screen.queryByText(question.explanation)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Skip question/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Skip question/ }));
+
+    expect(result.onQuizAttempt).toHaveBeenCalledTimes(1);
+    expect(result.onQuizAttempt.mock.calls[0][0]).toMatchObject({ correct: false, skipped: true });
+    expect(screen.getAllByText("1", { selector: "strong" }).length).toBeGreaterThan(0);
+  });
+
+  it("shows accurate feedback after an incorrect answer", () => {
+    const result = renderLearningMode();
+    const answerButtons = screen.getAllByRole("button").filter((button) => /^[A-D]\. /.test(button.textContent ?? ""));
+    fireEvent.click(answerButtons[(question.correctIndex + 1) % answerButtons.length]);
+
+    expect(within(screen.getByRole("status")).getByText("Incorrect")).toBeDefined();
+    expect(screen.getByText(question.explanation)).toBeDefined();
+    expect(result.onQuizAttempt.mock.calls[0][0]).toMatchObject({ correct: false, skipped: false });
+  });
+
   it("does not present direct timeline seeking to the final step as quiz completion", () => {
     const savedAttempt = {
       id: `${sessionId}:${questionStep}`,
@@ -70,6 +92,7 @@ describe("Predict Mode", () => {
     expect(screen.queryByText("Session results")).toBeNull();
     result.rerender(<LearningMode {...result.props} currentStep={steps.length - 1} playbackCompletionVersion={1} />);
     expect(screen.getByText("Session results")).toBeDefined();
+    expect(screen.getByRole("dialog", { name: "Session results" })).toBeDefined();
     expect(result.onQuizComplete).toHaveBeenCalledTimes(1);
   });
 });

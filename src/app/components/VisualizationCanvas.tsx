@@ -12,15 +12,6 @@ interface VisualizationCanvasProps {
   onToggleBookmark?: () => void;
 }
 
-const graphPositions = [
-  { x: 50, y: 12 },
-  { x: 24, y: 35 },
-  { x: 76, y: 35 },
-  { x: 16, y: 70 },
-  { x: 42, y: 72 },
-  { x: 78, y: 68 },
-];
-
 function getNodeClasses(index: number, step: VisualizationStep) {
   const isSorted = step.sortedIndices?.includes(index);
   const isVisited = step.visitedIndices?.includes(index);
@@ -97,6 +88,31 @@ function renderBoxes(step: VisualizationStep, currentStep: number) {
           <span className="mt-1 text-2xl font-semibold">{value}</span>
         </motion.div>
       ))}
+      </div>
+    </div>
+  );
+}
+
+function renderList(step: VisualizationStep, currentStep: number) {
+  return (
+    <div className="min-h-[300px] overflow-x-auto rounded-2xl border border-slate-200 bg-slate-50/60 p-6 dark:border-slate-800 dark:bg-slate-950/60">
+      <div className="flex min-h-[220px] min-w-max items-center justify-center gap-3">
+        {step.array.map((value, index) => (
+          <div className="flex items-center gap-3" key={`list-node-${index}-${currentStep}`}>
+            <motion.div
+              layout
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+              className={`flex size-20 shrink-0 flex-col items-center justify-center rounded-xl border ${getNodeClasses(index, step)}`}
+            >
+              <span className="text-[10px] font-semibold uppercase tracking-wider opacity-70">Node {index}</span>
+              <span className="mt-1 text-xl font-bold">{value}</span>
+            </motion.div>
+            {index < step.array.length - 1 && <span aria-hidden="true" className="text-lg font-semibold text-slate-400">→</span>}
+          </div>
+        ))}
+        {!step.array.length && <p className="text-sm text-slate-500 dark:text-slate-400">The linked list is empty.</p>}
       </div>
     </div>
   );
@@ -205,6 +221,10 @@ function renderTree(step: VisualizationStep, currentStep: number, zoom: number) 
 
 function renderGraph(step: VisualizationStep, currentStep: number, zoom: number) {
   const labels = step.nodeLabels ?? step.array.map(String);
+  const graphPositions = step.array.map((_, index) => {
+    const angle = -Math.PI / 2 + (index * 2 * Math.PI) / Math.max(step.array.length, 1);
+    return { x: 50 + 38 * Math.cos(angle), y: 50 + 38 * Math.sin(angle) };
+  });
   return (
     <div className="relative min-h-[320px] overflow-auto rounded-[1.75rem] border border-dashed border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-950/60">
       <svg viewBox="0 0 100 100" style={{ transform: `scale(${zoom})`, transformOrigin: "center" }} className="h-full min-h-[320px] w-full overflow-visible">
@@ -278,9 +298,34 @@ export const VisualizationCanvas = ({
       ? "Tree path"
       : step.renderMode === "graph"
         ? "Graph traversal"
+        : step.renderMode === "list"
+          ? "Linked-list pointers"
         : step.activeIndices?.length
           ? "Active box movement"
           : "State review";
+  const legend = step.searchRange
+    ? [
+        ["bg-yellow-400", "Comparing"],
+        ["bg-orange-500", "Low / Mid / High"],
+        ["bg-slate-400", "Eliminated range"],
+      ]
+    : step.renderMode === "graph" || step.renderMode === "tree"
+      ? [
+          ["bg-orange-500", "Active node"],
+          ["bg-sky-300", "Visited"],
+          ["bg-slate-300", "Not visited"],
+        ]
+      : step.sortedIndices?.length
+        ? [
+            ["bg-yellow-400", "Comparing"],
+            ["bg-orange-500", "Active"],
+            ["bg-cyan-500", "Sorted"],
+          ]
+        : [
+            ["bg-yellow-400", "Comparing"],
+            ["bg-orange-500", "Active"],
+            ["bg-emerald-500", "Found"],
+          ];
 
   return (
     <section data-visualization-canvas className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
@@ -296,7 +341,7 @@ export const VisualizationCanvas = ({
             <button type="button" onClick={onToggleBookmark} aria-label={`${isBookmarked ? "Remove" : "Add"} ${algorithm} bookmark`} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-amber-500">
               <Bookmark className={`size-4 ${isBookmarked ? "fill-current text-amber-500" : ""}`} />{isBookmarked ? "Bookmarked" : "Bookmark"}
             </button>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-400">
+            <p aria-live="polite" aria-atomic="true" className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-400">
               {step.message}
             </p>
           </div>
@@ -343,7 +388,7 @@ export const VisualizationCanvas = ({
                 </span>
               </div>
               <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
-                {step.renderMode === "tree" ? "Hierarchy layout" : step.renderMode === "graph" ? "Node-edge map" : step.searchRange ? `${step.searchRange[0]} to ${step.searchRange[1]}` : "Whole structure"}
+                {step.renderMode === "tree" ? "Hierarchy layout" : step.renderMode === "graph" ? "Node-edge map" : step.renderMode === "list" ? "Linked nodes" : step.searchRange ? `${step.searchRange[0]} to ${step.searchRange[1]}` : "Whole structure"}
               </p>
             </div>
           </div>
@@ -364,12 +409,13 @@ export const VisualizationCanvas = ({
           ? renderTree(step, currentStep, zoom)
           : step.renderMode === "graph"
             ? renderGraph(step, currentStep, zoom)
-            : renderBoxes(step, currentStep)}
-        <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-slate-200 pt-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-          <span className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-amber-400" />Comparing</span>
-          <span className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-orange-500" />Active / swap</span>
-          <span className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-emerald-500" />Found / sorted</span>
-          <span className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-slate-400" />Eliminated</span>
+            : step.renderMode === "list"
+              ? renderList(step, currentStep)
+              : renderBoxes(step, currentStep)}
+        <div aria-label="Visualization color legend" className="mt-4 flex flex-wrap items-center gap-4 border-t border-slate-200 pt-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+          {legend.map(([color, label]) => (
+            <span className="flex items-center gap-2" key={label}><i aria-hidden="true" className={`size-2.5 rounded-full ${color}`} />{label}</span>
+          ))}
         </div>
       </div>
     </section>

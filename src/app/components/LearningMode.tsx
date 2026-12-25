@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Brain, RotateCcw, SkipForward, Trophy, X } from "lucide-react";
+import { Brain, RotateCcw, SkipForward, Trophy } from "lucide-react";
 import { type VisualizationStep } from "../data/visualization";
 import { type QuizAttempt } from "../data/learningStorage";
 import { createPredictionQuestion } from "../data/predictQuestions";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 
 interface LearningModeProps {
   algorithm: string;
@@ -80,8 +81,10 @@ export const LearningMode = ({
 
   const step = steps[currentStep] ?? null;
   const question = useMemo(
-    () => mode === "Predict" && step ? createPredictionQuestion(algorithm, step, sessionId, currentStep) : null,
-    [algorithm, currentStep, mode, sessionId, step],
+    () => mode === "Predict" && step
+      ? createPredictionQuestion(algorithm, step, sessionId, currentStep, steps[currentStep + 1])
+      : null,
+    [algorithm, currentStep, mode, sessionId, step, steps],
   );
 
   useEffect(() => {
@@ -190,7 +193,7 @@ export const LearningMode = ({
         </div>
         <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
           {(["Watch", "Predict"] as const).map((item) => (
-            <button key={item} type="button" onClick={() => { setMode(item); onModeChange(item); setAnsweredIndex(null); }} className={`rounded-lg px-3 py-2 text-xs font-semibold ${mode === item ? "bg-white text-blue-600 shadow-sm dark:bg-slate-800 dark:text-blue-400" : "text-slate-500"}`}>{item}</button>
+            <button key={item} type="button" aria-pressed={mode === item} onClick={() => { setMode(item); onModeChange(item); setAnsweredIndex(null); }} className={`rounded-lg px-3 py-2 text-xs font-semibold ${mode === item ? "bg-white text-blue-600 shadow-sm dark:bg-slate-800 dark:text-blue-400" : "text-slate-500"}`}>{item}</button>
           ))}
         </div>
       </div>
@@ -204,8 +207,8 @@ export const LearningMode = ({
       )}
 
       {mode === "Predict" && !question && !showResults && (
-        <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-900 dark:text-slate-300">
-          Predict questions are currently supported for Bubble Sort and Binary Search. Select one of these algorithms to practice prediction.
+        <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-900 dark:text-slate-300" role="status">
+          No decision question is available at this step. Advance to a modeled operation to continue predicting.
         </p>
       )}
 
@@ -222,20 +225,20 @@ export const LearningMode = ({
       )}
 
       {mode === "Predict" && question && answeredIndex !== null && (
-        <div className={`mt-3 rounded-xl border p-4 ${answeredIndex === question.correctIndex ? "border-emerald-200 bg-emerald-50 dark:border-emerald-500/20 dark:bg-emerald-500/10" : "border-red-200 bg-red-50 dark:border-red-500/20 dark:bg-red-500/10"}`}>
+        <div role="status" aria-live="polite" className={`mt-3 rounded-xl border p-4 ${answeredIndex === question.correctIndex ? "border-emerald-200 bg-emerald-50 dark:border-emerald-500/20 dark:bg-emerald-500/10" : "border-red-200 bg-red-50 dark:border-red-500/20 dark:bg-red-500/10"}`}>
           <p className="text-sm font-semibold">{answeredIndex === question.correctIndex ? "Correct" : "Incorrect"}</p>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{question.explanation}</p>
           <button type="button" onClick={resume} className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Continue</button>
         </div>
       )}
 
-      {showResults && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" role="dialog" aria-modal="true">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-950">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3"><Trophy className="size-6 text-amber-500" /><h2 className="text-xl font-semibold">Session results</h2></div>
-              <button type="button" aria-label="Close results" onClick={() => setShowResults(false)}><X className="size-5" /></button>
-            </div>
+      <Dialog open={showResults} onOpenChange={setShowResults}>
+        {showResults && (
+          <DialogContent className="max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <div className="flex items-center gap-3"><Trophy className="size-6 text-amber-500" /><DialogTitle className="text-xl">Session results</DialogTitle></div>
+              <DialogDescription>Review your answers and learning score for this attempt.</DialogDescription>
+            </DialogHeader>
             <div className="mt-5 grid grid-cols-2 gap-3">
               <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-900"><p className="text-xs text-slate-500">Final score</p><p className="mt-1 text-2xl font-semibold">{score.correct}/{score.attempted}</p></div>
               <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-900"><p className="text-xs text-slate-500">Accuracy</p><p className="mt-1 text-2xl font-semibold">{accuracy}%</p></div>
@@ -245,9 +248,9 @@ export const LearningMode = ({
               <button type="button" onClick={() => setShowResults(false)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm dark:border-slate-700">Return to visualization</button>
               <button type="button" onClick={() => { setMistakes([]); setShowResults(false); resultsRecorded.current = false; onRetry(); }} className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white"><RotateCcw className="size-4" />Retry</button>
             </div>
-          </div>
-        </div>
-      )}
+          </DialogContent>
+        )}
+      </Dialog>
     </section>
   );
 };

@@ -16,6 +16,16 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return "vendor-react";
+          if (id.includes("/node_modules/tailwind-merge/")) return "vendor-tailwind-merge";
+        },
+      },
+    },
+  },
 
   // File types to support raw imports. Never add .css, .tsx, or .ts files to this.
   assetsInclude: ['**/*.svg', '**/*.csv'],
@@ -25,13 +35,8 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     coverage: {
       provider: "v8",
-      include: [
-        "src/app/data/visualization.ts",
-        "src/app/data/educational.ts",
-        "src/app/data/learningStorage.ts",
-        "src/app/hooks/usePlayback.ts",
-        "src/app/hooks/useComparisonPlayback.ts",
-      ],
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/vite-env.d.ts"],
       reporter: ["text", "html"],
     },
   },

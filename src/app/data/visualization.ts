@@ -1,3 +1,5 @@
+import { createInteractiveSteps, type InteractiveOperation } from "./interactiveOperations";
+
 export interface VisualizationStep {
   array: number[];
   currentLine: number;
@@ -9,7 +11,7 @@ export interface VisualizationStep {
   pivotIndex?: number;
   foundIndex?: number;
   searchRange?: [number, number];
-  renderMode?: "boxes" | "tree" | "graph";
+  renderMode?: "boxes" | "list" | "tree" | "graph";
   nodeLabels?: string[];
   treeNodes?: Array<{ id: number; parentId: number | null; depth: number }>;
   edges?: Array<[number, number]>;
@@ -459,7 +461,7 @@ function reverseListSteps(input: number[]) {
   const values = [...input];
   const reversed: number[] = [];
   const steps: VisualizationStep[] = [];
-  push(steps, init(values, "Reverse the linked list by redirecting each next pointer."));
+  push(steps, init(values, "Reverse the linked list by redirecting each next pointer.", { renderMode: "list" }));
   for (let index = 0; index < values.length; index += 1) {
     const current = values[index];
     const previous = index > 0 ? values[index - 1] : null;
@@ -472,10 +474,11 @@ function reverseListSteps(input: number[]) {
       metricDelta: { writes: 1, visited: 1 },
       message: `Set node ${current}.next to ${previous ?? "null"}; retain ${next ?? "null"} as the next node to process.`,
       activeIndices: [0],
+      renderMode: "list",
       variables: { current, previous, next },
     });
   }
-  push(steps, { array: reversed, currentLine: 3, message: "Reverse list complete.", sortedIndices: reversed.map((_, i) => i) });
+  push(steps, { array: reversed, currentLine: 3, message: "Reverse list complete.", sortedIndices: reversed.map((_, i) => i), renderMode: "list" });
   return steps;
 }
 
@@ -958,20 +961,20 @@ function getStepExplanation(algorithm: string, step: VisualizationStep): Visuali
       next: "Continue until the current pass or partition is complete.",
     };
   }
-  if (lower.includes("found")) {
-    return {
-      what: message,
-      why: "The target matches the current element.",
-      involved: step.foundIndex != null ? `Found index: ${step.foundIndex}.` : "The matched value.",
-      next: "Stop the search and report the result.",
-    };
-  }
   if (lower.includes("not found") || lower.includes("exhaust")) {
     return {
       what: message,
       why: "No remaining element satisfies the search condition.",
       involved: "The complete or remaining search range.",
       next: "Finish the algorithm with a negative result.",
+    };
+  }
+  if (lower.includes("found")) {
+    return {
+      what: message,
+      why: "The target matches the current element.",
+      involved: step.foundIndex != null ? `Found index: ${step.foundIndex}.` : "The matched value.",
+      next: "Stop the search and report the result.",
     };
   }
   return {
@@ -1045,10 +1048,15 @@ export function getDefaultInput(algorithm: string | null) {
   }
 }
 
-export function generateVisualizationSteps(algorithm: string | null, input: number[], targetValue?: number) {
+export function generateVisualizationSteps(algorithm: string | null, input: number[], targetValue?: number, operation?: InteractiveOperation) {
   const safeInput = [...input];
   let steps: VisualizationStep[];
-  switch (algorithm) {
+  const interactive = algorithm && operation?.action
+    ? createInteractiveSteps(algorithm, safeInput, targetValue, operation)
+    : null;
+  if (interactive) {
+    steps = interactive;
+  } else switch (algorithm) {
     case "Bubble Sort": steps = bubbleSortSteps(safeInput); break;
     case "Insertion Sort": steps = insertionSortSteps(safeInput); break;
     case "Selection Sort": steps = selectionSortSteps(safeInput); break;

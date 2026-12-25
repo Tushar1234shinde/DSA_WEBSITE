@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { algorithmCategories } from "./algorithms";
 import { createPredictionQuestion } from "./predictQuestions";
-import { generateVisualizationSteps } from "./visualization";
+import { generateVisualizationSteps, getDefaultInput } from "./visualization";
 
 describe("execution-derived prediction questions", () => {
   it("offers one meaningful Bubble Sort answer among four distinct options", () => {
@@ -31,5 +32,28 @@ describe("execution-derived prediction questions", () => {
     const step = generateVisualizationSteps("Insertion Sort", [2, 1])[0];
     expect(createPredictionQuestion("Insertion Sort", step, "quiz-c", 0)).toBeNull();
     expect(createPredictionQuestion("Bubble Sort", step, "quiz-c", 0)).toBeNull();
+  });
+
+  it("creates distinct execution-derived questions for decision steps across topics", () => {
+    const decisionOperations = new Set([
+      "compare", "block-compare", "select-min", "pivot", "visit", "enqueue",
+      "push", "relax", "finalize", "update-low", "update-high", "insert",
+      "delete", "write", "shift", "reverse-step", "peek", "front", "clear",
+    ]);
+    let covered = 0;
+    for (const algorithm of algorithmCategories.flatMap((category) => category.items)) {
+      const steps = generateVisualizationSteps(algorithm, getDefaultInput(algorithm), 16);
+      const index = steps.findIndex((step, stepIndex) =>
+        decisionOperations.has(step.operationId ?? "") && Boolean(steps[stepIndex + 1]?.operationId));
+      if (index < 0) continue;
+      const question = createPredictionQuestion(algorithm, steps[index], "all-topics", index, steps[index + 1]);
+      if (!question) continue;
+      covered += 1;
+      expect(question.options).toHaveLength(4);
+      expect(new Set(question.options).size).toBe(4);
+      expect(question.options[question.correctIndex]).toBeTruthy();
+      expect(question.explanation.length).toBeGreaterThan(0);
+    }
+    expect(covered).toBeGreaterThanOrEqual(18);
   });
 });

@@ -90,8 +90,13 @@ export function usePlayback({ totalSteps, initialSpeed = 1, initialStep = 0, ena
   useEffect(() => {
     if (!enabled) return;
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && document.fullscreenElement) {
+        document.exitFullscreen?.();
+        return;
+      }
       const element = event.target as HTMLElement | null;
-      if (element?.closest("input, textarea, select, [contenteditable='true'], [role='textbox']")) return;
+      if (event.ctrlKey || event.metaKey || event.altKey
+        || element?.closest("input, textarea, select, button, a, [contenteditable='true'], [role='textbox'], [role='button'], [role='slider']")) return;
 
       if (event.code === "Space") {
         event.preventDefault();
@@ -105,10 +110,8 @@ export function usePlayback({ totalSteps, initialSpeed = 1, initialStep = 0, ena
       } else if (event.key.toLowerCase() === "r") {
         restart();
       } else if (event.key.toLowerCase() === "f") {
-        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+        if (!document.fullscreenElement) document.querySelector<HTMLElement>("[data-visualization-canvas]")?.requestFullscreen?.();
         else document.exitFullscreen?.();
-      } else if (event.key === "Escape" && document.fullscreenElement) {
-        document.exitFullscreen?.();
       }
     };
 

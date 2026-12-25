@@ -52,6 +52,14 @@
     - Audited all 26 listed topics and added deterministic sorting/search/data-structure, educational-content, playback, comparison-playback, storage, and Predict Mode tests
     - Added explicit operation-metric deltas, fixed edge traces and educational samples, repaired operation-to-code mappings, and corrected comparison reports
     - Fixed Strict Mode resetting restored visualization progress; saved step now survives reload and resumes paused
+- Implemented Phase 8 production-readiness improvements:
+  - Added operation-driven Predict questions for meaningful modeled operations beyond Bubble Sort and Binary Search, with unique attempt scoring and accessible feedback/results dialog
+  - Added interactive insert/delete/update/traverse for arrays; head/tail/position insert/delete and search for linked lists; stack and queue commands; BST insert/delete/search/traversals; graph node/edge editing, BFS/DFS and Dijkstra operations
+  - Added explicit operation-input, index, search-target, graph-label, and edge validation; graph randomization now creates a valid connected sample
+  - Added linked-list rendering, graph layout/legend improvements, search-target explanations, and `role=status` announcements
+  - Added reduced-motion support, visible focus, skip navigation, render error recovery, metadata, favicon, robots.txt, and verified canonical/sitemap URLs
+  - Split Compare and Progress workspaces and React/Tailwind utilities into separate chunks without changing the configured chunk warning threshold
+  - Updated README and created Phase 8 production-readiness reporting
 
 ## Verification
 - `npm run build`: passed
@@ -65,6 +73,15 @@
 - Representative Bubble Sort code was executed in Python and Java; the C++ sample compiled, but Windows Application Control blocked its executable. JavaScript samples passed syntax checks for all topics and the five sorting samples executed in focused tests.
 
 ## Remaining
-- Phase 8 audit/polish/deployment work is not started.
-- Browser import/export/reset confirmation, all completion paths, hidden-tab timer cleanup, cross-tab synchronization, and exhaustive per-topic/per-viewport interaction coverage remain unverified; see `ALGORITHM_AUDIT.md`.
-- Stability is source-reviewed but not identity-tested because the visualizer models numeric values only. Several linked-list, tree and graph operations remain fixed demonstrations rather than general-purpose editors.
+- Lighthouse scores and automated axe/WCAG checks were not measured because those audit tools were unavailable; integrated browser checks do not establish WCAG AA conformance.
+- Browser verification covered all three workspaces at eight viewport sizes in light and dark themes (48 workspace/theme/viewport combinations), common playback/Predict/bookmark flows, graph randomization, missing search targets, and isolated progress import/reset cases. Not every operation or keyboard path was browser-exercised.
+- Browser export showed the app's success feedback, but the integrated browser did not expose a download event for direct file-content verification. Cross-tab synchronization, hidden-tab timer cleanup, and exhaustive interaction coverage remain unverified.
+- Stability is source-reviewed but not identity-tested because the visualizer models numeric values only. Array Rotation, Kadane's Algorithm, and Stack Applications remain algorithm demonstrations; linked-list, stack, queue, tree, and graph editors are teaching models, not general-purpose collection libraries.
+
+## Phase 8 final verification
+- `npx tsc --noEmit`: passed.
+- `npm run test:run`: 8 test files, 59 tests passed (47 Phase 7 baseline tests retained, 12 additional cases).
+- `npm run test:coverage`: 59 tests passed; all-source coverage 29.57% statements/lines, 81.52% branches, and 78.30% functions. UI modules without dedicated tests account for most uncovered statements; coverage exclusions do not remove production files.
+- `npm run build`: passed. Initial-load JS is 555.45 kB (168.52 kB gzip) across the entry and static vendor chunks; Compare and Progress defer 42.51 kB (11.71 kB gzip). Full JS output is 597.96 kB (180.23 kB gzip). Vite emitted no chunk-size warning; its warning threshold was not raised.
+- Browser preview checks showed no page-level horizontal overflow across Visualizer, Compare, and My Progress at 320x568, 375x812, 390x844, 768x1024, 1024x768, 1366x768, 1440x900, and 1920x1080 in both themes.
+- Isolated preview-origin checks exercised Predict completion/dialog, confirmed and cancelled reset, valid import/restore, malformed and oversized import rejection, and preservation of an unrelated storage key. Browser result dialog was exposed with an accessible name; keyboard dismissal/focus restoration were not fully verified.

@@ -56,4 +56,37 @@ describe("usePlayback", () => {
     rerender({ initialStep: 99, resetKey: "second" });
     expect(result.current.currentStep).toBe(4);
   });
+
+  it("supports playback shortcuts without intercepting editable or interactive controls", () => {
+    const { result } = renderHook(() => usePlayback({ totalSteps: 4 }));
+    const dispatchKey = (target: HTMLElement, key: string, code = "") => {
+      target.dispatchEvent(new KeyboardEvent("keydown", { key, code, bubbles: true }));
+    };
+
+    act(() => dispatchKey(document.body, "ArrowRight"));
+    expect(result.current.currentStep).toBe(1);
+
+    const input = document.createElement("input");
+    const button = document.createElement("button");
+    document.body.append(input, button);
+    act(() => dispatchKey(input, "ArrowRight"));
+    act(() => dispatchKey(button, "ArrowRight"));
+    expect(result.current.currentStep).toBe(1);
+
+    act(() => dispatchKey(document.body, " ", "Space"));
+    expect(result.current.isPlaying).toBe(true);
+    act(() => dispatchKey(document.body, "r"));
+    expect(result.current.currentStep).toBe(0);
+
+    const visualization = document.createElement("section");
+    visualization.dataset.visualizationCanvas = "";
+    const requestFullscreen = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(visualization, "requestFullscreen", { value: requestFullscreen });
+    document.body.append(visualization);
+    act(() => dispatchKey(document.body, "f"));
+    expect(requestFullscreen).toHaveBeenCalledOnce();
+    input.remove();
+    button.remove();
+    visualization.remove();
+  });
 });
