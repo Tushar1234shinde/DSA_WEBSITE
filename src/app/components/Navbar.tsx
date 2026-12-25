@@ -1,4 +1,5 @@
-import { BookOpenText, Moon, Search, Sparkles, Sun } from "lucide-react";
+import { BookOpenText, Maximize2, Moon, Search, Sun } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { Input } from "./ui/input";
 import { Button } from "./ui/button";
 import { useTheme } from "../contexts/ThemeContext";
@@ -10,6 +11,17 @@ interface NavbarProps {
 
 export const Navbar = ({ searchQuery, onSearchChange }: NavbarProps) => {
   const { theme, toggleTheme } = useTheme();
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
 
   return (
     <nav className="sticky top-0 z-20 border-b border-white/30 bg-white/70 px-4 py-3 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/75 md:px-6">
@@ -31,6 +43,7 @@ export const Navbar = ({ searchQuery, onSearchChange }: NavbarProps) => {
         <div className="relative ml-auto hidden max-w-xl flex-1 md:block">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <Input
+            ref={searchRef}
             type="text"
             value={searchQuery}
             onChange={(event) => onSearchChange(event.target.value)}
@@ -40,10 +53,19 @@ export const Navbar = ({ searchQuery, onSearchChange }: NavbarProps) => {
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="hidden items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-xs font-medium text-orange-700 dark:border-orange-500/20 dark:bg-orange-500/10 dark:text-orange-300 lg:flex">
-            <Sparkles className="size-3.5" />
-            Ready for demos
-          </div>
+          <span className="hidden rounded-md border border-slate-200 px-2 py-1 font-mono text-[10px] text-slate-400 dark:border-slate-700 lg:block">Ctrl K</span>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Enter fullscreen"
+            onClick={() => {
+              if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+              else document.exitFullscreen?.();
+            }}
+            className="rounded-xl"
+          >
+            <Maximize2 className="size-4" />
+          </Button>
           <Button
             variant="outline"
             size="icon"

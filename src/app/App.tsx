@@ -23,6 +23,9 @@ function AppContent() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const [speed, setSpeed] = useState(1);
+  const [targetValue, setTargetValue] = useState<number | null>(16);
+  const [leftCollapsed, setLeftCollapsed] = useState(false);
+  const [rightCollapsed, setRightCollapsed] = useState(false);
 
   const currentAlgorithmData = useMemo(
     () => algorithms.find((algorithm) => algorithm.name === selectedAlgorithm) ?? null,
@@ -32,7 +35,7 @@ function AppContent() {
   useEffect(() => {
     const defaultInput = getDefaultInput(selectedAlgorithm);
     setInputData(defaultInput);
-    setSteps(generateVisualizationSteps(selectedAlgorithm, defaultInput));
+    setSteps(generateVisualizationSteps(selectedAlgorithm, defaultInput, selectedAlgorithm.includes("Search") ? targetValue : undefined));
     setCurrentStep(0);
     setIsPlaying(false);
   }, [selectedAlgorithm]);
@@ -53,12 +56,48 @@ function AppContent() {
     return () => window.clearTimeout(timeout);
   }, [currentStep, isPlaying, speed, steps.length]);
 
+  useEffect(() => {
+    if (!selectedAlgorithm.includes("Search")) return;
+    setSteps(generateVisualizationSteps(selectedAlgorithm, inputData, targetValue ?? undefined));
+    setCurrentStep(0);
+    setIsPlaying(false);
+  }, [targetValue]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const element = event.target as HTMLElement;
+      if (element?.matches("input, textarea, [contenteditable='true']")) return;
+      if (event.code === "Space") {
+        event.preventDefault();
+        setIsPlaying((previous) => !previous);
+      } else if (event.key === "ArrowLeft") {
+        setCurrentStep((previous) => Math.max(0, previous - 1));
+        setIsPlaying(false);
+      } else if (event.key === "ArrowRight") {
+        setCurrentStep((previous) => Math.min(steps.length - 1, previous + 1));
+        setIsPlaying(false);
+      } else if (event.key.toLowerCase() === "r") {
+        setCurrentStep(0);
+        setIsPlaying(false);
+      } else if (event.key.toLowerCase() === "f") {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+        else document.exitFullscreen?.();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [steps.length]);
+
   const activeStep = steps[currentStep] ?? null;
 
   const handleVisualize = (data: number[]) => {
     const normalizedData = data.length > 0 ? data : getDefaultInput(selectedAlgorithm);
     setInputData(normalizedData);
-    setSteps(generateVisualizationSteps(selectedAlgorithm, normalizedData));
+    setSteps(generateVisualizationSteps(
+      selectedAlgorithm,
+      normalizedData,
+      selectedAlgorithm.includes("Search") ? (targetValue ?? undefined) : undefined,
+    ));
     setCurrentStep(0);
     setIsPlaying(false);
   };
@@ -85,24 +124,38 @@ function AppContent() {
     setCurrentStep(0);
     setIsPlaying(false);
   };
+  const handleSeek = (step: number) => {
+    setIsPlaying(false);
+    setCurrentStep(Math.max(0, Math.min(step, steps.length - 1)));
+  };
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(56,189,248,0.18),_transparent_28%),radial-gradient(circle_at_top_right,_rgba(251,146,60,0.14),_transparent_30%),linear-gradient(180deg,_#f7fafc_0%,_#eef2ff_100%)] text-slate-900 transition-colors dark:bg-[radial-gradient(circle_at_top_left,_rgba(14,165,233,0.18),_transparent_25%),radial-gradient(circle_at_top_right,_rgba(249,115,22,0.16),_transparent_30%),linear-gradient(180deg,_#020617_0%,_#0f172a_100%)] dark:text-slate-100">
+    <div className="min-h-screen overflow-x-hidden bg-[#F8FAFC] text-slate-900 transition-colors dark:bg-[#080D19] dark:text-slate-100">
       <Navbar searchQuery={searchQuery} onSearchChange={setSearchQuery} />
 
       <div className="flex min-h-[calc(100vh-4rem)] flex-col lg:flex-row">
-        <Sidebar
+        {!leftCollapsed && <Sidebar
           searchQuery={searchQuery}
           selectedAlgorithm={selectedAlgorithm}
           onSelectAlgorithm={setSelectedAlgorithm}
-        />
+        />}
 
-        <main className="flex-1 p-4 md:p-6 xl:p-8">
-          <div className="mx-auto flex max-w-7xl flex-col gap-6">
+        <main className="min-w-0 flex-1 p-3 md:p-5 xl:p-6">
+          <div className="mx-auto flex max-w-[1200px] flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <button type="button" onClick={() => setLeftCollapsed((value) => !value)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium dark:border-slate-700">
+                {leftCollapsed ? "Show" : "Hide"} algorithms
+              </button>
+              <button type="button" onClick={() => setRightCollapsed((value) => !value)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium dark:border-slate-700">
+                {rightCollapsed ? "Show" : "Hide"} details
+              </button>
+            </div>
             <InputSection
               algorithm={selectedAlgorithm}
               initialData={inputData}
               onVisualize={handleVisualize}
+              targetValue={targetValue}
+              onTargetChange={setTargetValue}
             />
 
             <VisualizationCanvas
@@ -119,6 +172,9 @@ function AppContent() {
               onPlayPause={handlePlayPause}
               onPrevious={handlePrevious}
               onReset={handleReset}
+              onFirst={() => handleSeek(0)}
+              onLast={() => handleSeek(steps.length - 1)}
+              onSeek={handleSeek}
               onSpeedChange={setSpeed}
               speed={speed}
               totalSteps={steps.length}
@@ -126,13 +182,13 @@ function AppContent() {
           </div>
         </main>
 
-        <AlgorithmInfo
+        {!rightCollapsed && <AlgorithmInfo
           algorithm={currentAlgorithmData}
           currentStep={activeStep?.currentLine ?? 0}
           currentStepIndex={currentStep}
           message={activeStep?.message ?? "Pick an algorithm to begin."}
           totalSteps={steps.length}
-        />
+        />}
       </div>
     </div>
   );

@@ -11,6 +11,11 @@ export interface VisualizationStep {
   renderMode?: "boxes" | "tree" | "graph";
   nodeLabels?: string[];
   edges?: Array<[number, number]>;
+  comparisons?: number;
+  swaps?: number;
+  writes?: number;
+  visited?: number;
+  recursionDepth?: number;
 }
 
 const defaultData = [64, 34, 25, 12, 22, 11, 90];
@@ -210,10 +215,17 @@ function mergeSortSteps(input: number[]) {
   return steps;
 }
 
-function binarySearchSteps(input: number[]) {
+function binarySearchSteps(input: number[], targetValue?: number) {
+  const original = [...input];
   const arr = [...input].sort((a, b) => a - b);
   const steps: VisualizationStep[] = [];
-  const target = arr[Math.floor(arr.length / 2)];
+  const target = targetValue ?? arr[Math.floor(arr.length / 2)];
+  const sortedChanged = original.some((value, index) => value !== arr[index]);
+  let comparisons = 0;
+  let writes = 0;
+  let visited = 0;
+  if (sortedChanged) push(steps, init(arr, `Binary Search requires sorted data. The array was sorted before searching; the original indices no longer apply.`));
+  else push(steps, init(arr, "The array is already sorted for Binary Search."));
   let left = 0;
   let right = arr.length - 1;
   push(steps, init(arr, `Search for target ${target} in the sorted array.`));
@@ -236,10 +248,10 @@ function binarySearchSteps(input: number[]) {
   return steps;
 }
 
-function linearSearchSteps(input: number[]) {
+function linearSearchSteps(input: number[], targetValue?: number) {
   const arr = [...input];
   const steps: VisualizationStep[] = [];
-  const target = arr[arr.length - 1];
+  const target = targetValue ?? arr[arr.length - 1];
   push(steps, init(arr, `Search for target ${target} from left to right.`));
   for (let i = 0; i < arr.length; i += 1) {
     push(steps, { array: arr, currentLine: 1, message: `Check index ${i}.`, activeIndices: [i] });
@@ -252,10 +264,10 @@ function linearSearchSteps(input: number[]) {
   return steps;
 }
 
-function jumpSearchSteps(input: number[]) {
+function jumpSearchSteps(input: number[], targetValue?: number) {
   const arr = [...input].sort((a, b) => a - b);
   const steps: VisualizationStep[] = [];
-  const target = arr[arr.length - 2] ?? arr[0];
+  const target = targetValue ?? arr[arr.length - 2] ?? arr[0];
   const jump = Math.max(1, Math.floor(Math.sqrt(arr.length)));
   let prev = 0;
   let current = jump;
@@ -560,7 +572,7 @@ export function getDefaultInput(algorithm: string | null) {
   }
 }
 
-export function generateVisualizationSteps(algorithm: string | null, input: number[]) {
+export function generateVisualizationSteps(algorithm: string | null, input: number[], targetValue?: number) {
   const safeInput = input.length > 0 ? input : getDefaultInput(algorithm);
   switch (algorithm) {
     case "Bubble Sort": return bubbleSortSteps(safeInput);
@@ -568,9 +580,9 @@ export function generateVisualizationSteps(algorithm: string | null, input: numb
     case "Selection Sort": return selectionSortSteps(safeInput);
     case "Quick Sort": return quickSortSteps(safeInput);
     case "Merge Sort": return mergeSortSteps(safeInput);
-    case "Binary Search": return binarySearchSteps(safeInput);
-    case "Linear Search": return linearSearchSteps(safeInput);
-    case "Jump Search": return jumpSearchSteps(safeInput);
+    case "Binary Search": return binarySearchSteps(safeInput, targetValue);
+    case "Linear Search": return linearSearchSteps(safeInput, targetValue);
+    case "Jump Search": return jumpSearchSteps(safeInput, targetValue);
     case "Array Traversal": return arrayTraversalSteps(safeInput);
     case "Array Rotation": return arrayRotationSteps(safeInput);
     case "Kadane's Algorithm": return kadaneSteps(safeInput);

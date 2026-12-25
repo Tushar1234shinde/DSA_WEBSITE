@@ -22,7 +22,7 @@ export const AlgorithmInfo = ({
   }
 
   return (
-    <aside className="border-t border-white/30 bg-white/55 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/45 lg:w-[360px] lg:border-t-0 lg:border-l">
+    <aside className="border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950 lg:w-[24%] lg:min-w-[280px] lg:border-t-0 lg:border-l">
       <ScrollArea className="h-[420px] lg:h-[calc(100vh-4rem)]">
         <div className="space-y-6 p-5">
           <section className="rounded-[1.75rem] bg-slate-950 p-5 text-white dark:bg-slate-900">

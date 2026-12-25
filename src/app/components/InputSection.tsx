@@ -8,6 +8,8 @@ interface InputSectionProps {
   algorithm: string;
   initialData: number[];
   onVisualize: (data: number[]) => void;
+  targetValue: number | null;
+  onTargetChange: (value: number | null) => void;
 }
 
 function randomArray(length: number) {
@@ -18,28 +20,44 @@ export const InputSection = ({
   algorithm,
   initialData,
   onVisualize,
+  targetValue,
+  onTargetChange,
 }: InputSectionProps) => {
   const [inputValue, setInputValue] = useState(initialData.join(", "));
+  const [error, setError] = useState("");
+  const [size, setSize] = useState(Math.min(initialData.length, 30));
 
   useEffect(() => {
     setInputValue(initialData.join(", "));
   }, [initialData]);
 
   const handleVisualize = () => {
-    const parsedData = inputValue
-      .split(",")
-      .map((value) => Number.parseInt(value.trim(), 10))
-      .filter((value) => !Number.isNaN(value));
-
+    const parts = inputValue.split(",").map((value) => value.trim()).filter(Boolean);
+    if (!parts.length) {
+      setError("Enter at least one number.");
+      return;
+    }
+    if (parts.length > 50) {
+      setError("Use 50 values or fewer.");
+      return;
+    }
+    if (parts.some((value) => !/^[-+]?\d+$/.test(value))) {
+      setError("Use comma-separated integers only.");
+      return;
+    }
+    const parsedData = parts.map((value) => Number(value));
+    setError("");
     onVisualize(parsedData);
   };
 
   const handleRandomize = () => {
-    const randomized = algorithm.includes("Search")
-      ? randomArray(8).sort((a, b) => a - b)
-      : randomArray(7);
+    const randomized = Array.from({ length: size }, () =>
+      Math.floor(Math.random() * 181) - 90,
+    );
+    if (algorithm.includes("Search")) randomized.sort((a, b) => a - b);
 
     setInputValue(randomized.join(", "));
+    setError("");
     onVisualize(randomized);
   };
 
@@ -50,72 +68,78 @@ export const InputSection = ({
   };
 
   return (
-    <section className="overflow-hidden rounded-[2rem] border border-white/40 bg-white/75 shadow-xl shadow-slate-200/40 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/70 dark:shadow-none">
-      <div className="grid gap-6 p-6 lg:grid-cols-[1.4fr_0.9fr]">
-        <div className="space-y-4">
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
+      <div className="p-4 md:p-5">
+        <div className="mb-4 flex items-center justify-between gap-3">
           <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-sky-600 dark:text-sky-300">
-              Input Playground
-            </p>
-            <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
-              {algorithm}
-            </h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-400">
-              Use comma-separated values, then play the algorithm one step at a
-              time. Search algorithms use sorted data automatically so the demo
-              stays meaningful.
-            </p>
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-blue-600 dark:text-blue-400">Input</p>
+            <h2 className="mt-1 text-xl font-semibold text-slate-900 dark:text-white">{algorithm}</h2>
           </div>
+          {algorithm.includes("Search") && (
+            <div className="flex items-center gap-2">
+              <label htmlFor="target-value" className="text-xs font-medium text-slate-500 dark:text-slate-400">Target</label>
+              <Input
+                id="target-value"
+                type="number"
+                value={targetValue ?? ""}
+                onChange={(event) => onTargetChange(event.target.value === "" ? null : Number(event.target.value))}
+                className="h-10 w-24 rounded-xl"
+                placeholder="16"
+              />
+            </div>
+          )}
+        </div>
 
-          <div className="flex flex-col gap-3 xl:flex-row">
+        <div className="space-y-3">
+          <div>
             <Input
               type="text"
               value={inputValue}
               onChange={(event) => setInputValue(event.target.value)}
+              aria-invalid={Boolean(error)}
               onKeyDown={(event) => {
                 if (event.key === "Enter") handleVisualize();
               }}
-              placeholder="64, 34, 25, 12, 22, 11, 90"
-              className="h-12 flex-1 rounded-2xl border-slate-200 bg-white text-slate-900 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              placeholder="64, 34, 25, 12"
+              className="h-12 w-full rounded-xl border-slate-200 bg-slate-50 font-mono text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             />
-            <div className="flex gap-3">
+            {error && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="flex flex-1 flex-wrap items-center gap-2">
               <Button
                 variant="outline"
                 onClick={handleRandomize}
-                className="h-12 rounded-2xl border-slate-200 px-5 dark:border-slate-700"
+                className="h-10 rounded-xl"
               >
-                <Sparkles className="size-4" />
-                Random
+                <Sparkles className="mr-2 size-4" />Random
               </Button>
               <Button
-                onClick={handleVisualize}
-                className="h-12 rounded-2xl bg-gradient-to-r from-sky-500 via-cyan-500 to-orange-400 px-5 text-white hover:from-sky-600 hover:via-cyan-600 hover:to-orange-500"
+                variant="outline"
+                onClick={handleResetTemplate}
+                className="h-10 rounded-xl"
               >
-                <Play className="size-4" />
-                Visualize
+                <RefreshCw className="mr-2 size-4" />Reset
               </Button>
             </div>
+            <Button
+              onClick={handleVisualize}
+              className="h-10 rounded-xl bg-blue-600 px-5 text-white hover:bg-blue-700"
+            >
+              <Play className="mr-2 size-4" />Visualize
+            </Button>
           </div>
-        </div>
-
-        <div className="rounded-[1.75rem] bg-slate-950 p-5 text-white dark:bg-slate-900">
-          <div className="mb-3 flex items-center gap-2 text-cyan-300">
-            <RefreshCw className="size-4" />
-            <span className="text-xs font-semibold uppercase tracking-[0.3em]">
-              Fast Setup
-            </span>
+          <div className="flex items-center gap-3">
+            <label className="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">Array size: {size}</label>
+            <input
+              type="range"
+              min="3"
+              max="30"
+              value={size}
+              onChange={(event) => setSize(Number(event.target.value))}
+              className="h-2 w-full max-w-xs accent-blue-600"
+            />
           </div>
-          <p className="text-sm leading-6 text-slate-300">
-            Reset to a ready-made dataset if you want to jump back into a clean
-            demo state without editing the input manually.
-          </p>
-          <Button
-            variant="outline"
-            onClick={handleResetTemplate}
-            className="mt-4 h-11 rounded-2xl border-slate-700 bg-slate-900 text-white hover:bg-slate-800 hover:text-white"
-          >
-            Use Recommended Example
-          </Button>
         </div>
       </div>
     </section>

@@ -1,4 +1,4 @@
-import { Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
+import { Pause, Play, RotateCcw, SkipBack, SkipForward, StepBack, StepForward } from "lucide-react";
 import { Button } from "./ui/button";
 import { Slider } from "./ui/slider";
 
@@ -9,6 +9,9 @@ interface PlaybackControlsProps {
   onPlayPause: () => void;
   onPrevious: () => void;
   onReset: () => void;
+  onFirst?: () => void;
+  onLast?: () => void;
+  onSeek?: (step: number) => void;
   onSpeedChange: (speed: number) => void;
   speed: number;
   totalSteps: number;
@@ -21,6 +24,9 @@ export const PlaybackControls = ({
   onPlayPause,
   onPrevious,
   onReset,
+  onFirst,
+  onLast,
+  onSeek,
   onSpeedChange,
   speed,
   totalSteps,
@@ -31,6 +37,11 @@ export const PlaybackControls = ({
     <section className="rounded-[2rem] border border-white/40 bg-white/75 p-6 shadow-xl shadow-slate-200/40 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/70 dark:shadow-none">
       <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-3">
+          {onFirst && (
+            <Button variant="outline" size="icon" onClick={onFirst} aria-label="Jump to first step" className="size-11 rounded-xl">
+              <StepBack className="size-4" />
+            </Button>
+          )}
           <Button
             variant="outline"
             size="icon"
@@ -47,6 +58,11 @@ export const PlaybackControls = ({
           >
             <SkipBack className="size-4" />
           </Button>
+          {onLast && (
+            <Button variant="outline" size="icon" onClick={onLast} aria-label="Jump to last step" className="size-11 rounded-xl">
+              <StepForward className="size-4" />
+            </Button>
+          )}
           <Button
             size="icon"
             onClick={onPlayPause}
@@ -73,12 +89,15 @@ export const PlaybackControls = ({
               {progress.toFixed(0)}% complete
             </span>
           </div>
-          <div className="h-3 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-500 to-orange-400 transition-[width] duration-300"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
+          <input
+            type="range"
+            aria-label="Playback timeline"
+            min={0}
+            max={Math.max(0, totalSteps - 1)}
+            value={currentStep}
+            onChange={(event) => onSeek?.(Number(event.target.value))}
+            className="h-2 w-full accent-blue-600"
+          />
         </div>
 
         <div className="flex items-center gap-4 lg:w-72">
@@ -88,8 +107,8 @@ export const PlaybackControls = ({
           <Slider
             value={[speed]}
             onValueChange={(value) => onSpeedChange(value[0])}
-            min={0.5}
-            max={2}
+            min={0.25}
+            max={4}
             step={0.1}
             className="flex-1"
           />

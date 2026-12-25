@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { Activity, Goal, Network, ScanSearch } from "lucide-react";
+import { Activity, Goal, Maximize2, Network, ScanSearch } from "lucide-react";
 import { type VisualizationStep } from "../data/visualization";
 
 interface VisualizationCanvasProps {
@@ -59,8 +59,11 @@ function getSvgNodePalette(index: number, step: VisualizationStep) {
 }
 
 function renderBoxes(step: VisualizationStep, currentStep: number) {
+  const count = step.array.length;
+  const elementSize = count > 20 ? 64 : count > 12 ? 76 : 96;
   return (
-    <div className="relative flex min-h-[300px] flex-wrap items-center justify-center gap-4 rounded-[1.75rem] border border-dashed border-slate-200 bg-slate-50/60 p-6 dark:border-slate-800 dark:bg-slate-950/60">
+    <div className="relative min-h-[300px] overflow-x-auto rounded-2xl border border-slate-200 bg-slate-50/60 p-6 dark:border-slate-800 dark:bg-slate-950/60">
+      <div className="mx-auto flex min-w-max items-center justify-center gap-3" style={{ width: "max-content" }}>
       {step.array.map((value, index) => (
         <motion.div
           key={`${index}-${value}-${currentStep}`}
@@ -68,7 +71,8 @@ function renderBoxes(step: VisualizationStep, currentStep: number) {
           initial={{ opacity: 0, y: 16, scale: 0.9 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.35, ease: "easeInOut" }}
-          className={`flex h-24 w-24 flex-col items-center justify-center rounded-[1.75rem] border text-center ${getNodeClasses(index, step)}`}
+          style={{ height: elementSize, width: elementSize }}
+          className={`flex shrink-0 flex-col items-center justify-center rounded-xl border text-center ${getNodeClasses(index, step)}`}
         >
           <span className="text-xs font-semibold uppercase tracking-[0.25em] opacity-70">
             {index}
@@ -76,6 +80,7 @@ function renderBoxes(step: VisualizationStep, currentStep: number) {
           <span className="mt-1 text-2xl font-semibold">{value}</span>
         </motion.div>
       ))}
+      </div>
     </div>
   );
 }
@@ -220,7 +225,7 @@ export const VisualizationCanvas = ({
           : "State review";
 
   return (
-    <section className="overflow-hidden rounded-[2rem] border border-white/40 bg-white/75 shadow-xl shadow-slate-200/40 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/70 dark:shadow-none">
+    <section data-visualization-canvas className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
       <div className="border-b border-slate-200/70 p-6 dark:border-slate-800">
         <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
           <div>
@@ -235,6 +240,19 @@ export const VisualizationCanvas = ({
             </p>
           </div>
 
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="Enter fullscreen visualization"
+              onClick={() => {
+                const section = document.querySelector("[data-visualization-canvas]");
+                if (!document.fullscreenElement) section?.requestFullscreen?.();
+                else document.exitFullscreen?.();
+              }}
+              className="flex size-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <Maximize2 className="size-4" />
+            </button>
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-2xl bg-slate-950 px-4 py-3 text-white dark:bg-slate-900">
               <div className="mb-1 flex items-center gap-2 text-cyan-300">
@@ -268,6 +286,7 @@ export const VisualizationCanvas = ({
               </p>
             </div>
           </div>
+          </div>
         </div>
       </div>
 
@@ -278,6 +297,12 @@ export const VisualizationCanvas = ({
           : step.renderMode === "graph"
             ? renderGraph(step, currentStep)
             : renderBoxes(step, currentStep)}
+        <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-slate-200 pt-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+          <span className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-amber-400" />Comparing</span>
+          <span className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-orange-500" />Active / swap</span>
+          <span className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-emerald-500" />Found / sorted</span>
+          <span className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-slate-400" />Eliminated</span>
+        </div>
       </div>
     </section>
   );

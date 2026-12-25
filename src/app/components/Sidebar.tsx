@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Layers3, WandSparkles } from "lucide-react";
+import { ChevronDown, ChevronRight, Layers3 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { algorithmCategories } from "../data/algorithms";
 import { ScrollArea } from "./ui/scroll-area";
@@ -46,22 +46,7 @@ export const Sidebar = ({
   };
 
   return (
-    <aside className="border-b border-white/30 bg-white/55 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/45 lg:w-[320px] lg:border-b-0 lg:border-r">
-      <div className="border-b border-white/30 p-4 dark:border-slate-800/80">
-        <div className="rounded-3xl bg-slate-950 px-4 py-4 text-white shadow-xl shadow-slate-950/20 dark:bg-slate-900">
-          <div className="mb-2 flex items-center gap-2 text-sky-300">
-            <WandSparkles className="size-4" />
-            <span className="text-xs font-semibold uppercase tracking-[0.25em]">
-              Live Studio
-            </span>
-          </div>
-          <p className="text-sm leading-6 text-slate-200">
-            Pick an algorithm, generate sample data, and walk through each state
-            like you are presenting it on a whiteboard.
-          </p>
-        </div>
-      </div>
-
+    <aside className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950 lg:w-[18%] lg:min-w-[220px] lg:border-b-0 lg:border-r">
       <ScrollArea className="h-[calc(100vh-12rem)] lg:h-[calc(100vh-4rem)]">
         <div className="p-3">
           {filteredCategories.map((category) => {
