@@ -13,6 +13,7 @@ import {
   type VisualizationStep,
 } from "./data/visualization";
 import { usePlayback } from "./hooks/usePlayback";
+import { LearningMode } from "./components/LearningMode";
 
 function AppContent() {
   const [selectedAlgorithm, setSelectedAlgorithm] = useState<string>("Bubble Sort");
@@ -136,6 +137,15 @@ function AppContent() {
               speed={speed}
               totalSteps={steps.length}
             />
+            <LearningMode
+              algorithm={selectedAlgorithm}
+              steps={steps}
+              currentStep={currentStep}
+              isPlaying={isPlaying}
+              onSeek={seek}
+              onNext={next}
+              onTogglePlayback={togglePlayback}
+            />
           </div>
         </main>
 
@@ -145,6 +155,7 @@ function AppContent() {
           currentStepIndex={currentStep}
           message={activeStep?.message ?? "Pick an algorithm to begin."}
           totalSteps={steps.length}
+          step={activeStep}
         />}
       </div>
     </div>

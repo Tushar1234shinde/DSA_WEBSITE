@@ -20,6 +20,15 @@
 - Fixed Ctrl/Cmd + K search focusing for desktop and mobile search fields
 - Updated TypeScript configuration and added the missing React, Node and Vite declarations
 - Verified the production build and strict `tsc --noEmit` check
+- Implemented Phase 4 educational experience:
+  - Multi-language Pseudocode, Java, C++, Python and JavaScript code viewer
+  - Persistent language selection, line numbers, syntax emphasis, copy feedback, font sizing and expandable layout
+  - Operation-based active line mapping and automatic active-line scrolling
+  - Live variable tracking derived from each visualization state
+  - Step explanations with what, why, involved values and next action
+  - Tabbed algorithm theory panel for overview, code, variables, complexity and interview content
+  - Watch/Predict learning modes with execution-derived Bubble Sort and Binary Search questions
+  - Session score tracking, streaks, skip handling, feedback and completion results modal
 
 ## Verification
 - `npm run build`: passed
@@ -27,8 +36,6 @@
 - Browser interaction testing was not available through the current tool set; the implementation was verified through build/type checks and source integration.
 
 ## Remaining
-- Multi-language code panel and synchronized line highlighting
 - Full localStorage learning progress and favourites
-- Predict-the-next-step mode
 - Algorithm comparison mode
 - Comprehensive algorithm audit and automated test suite

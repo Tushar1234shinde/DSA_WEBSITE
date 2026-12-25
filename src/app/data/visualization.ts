@@ -19,6 +19,14 @@ export interface VisualizationStep {
   lowIndex?: number;
   midIndex?: number;
   highIndex?: number;
+  operationId?: string;
+  variables?: Record<string, string | number | boolean | null>;
+  explanation?: {
+    what: string;
+    why: string;
+    involved: string;
+    next: string;
+  };
 }
 
 const defaultData = [64, 34, 25, 12, 22, 11, 90];
@@ -548,6 +556,126 @@ function fallbackSteps(input: number[], algorithm: string) {
   return [init([...input], `${algorithm} is loaded and ready, but its custom visualization flow has not been modeled yet.`)];
 }
 
+function getOperationId(algorithm: string, step: VisualizationStep): string {
+  const message = step.message.toLowerCase();
+  if (message.includes("starting")) return "start";
+  if (message.includes("compare")) return "compare";
+  if (message.includes("swap")) return "swap";
+  if (message.includes("found")) return "found";
+  if (message.includes("target not found") || message.includes("not found")) return "not-found";
+  if (message.includes("pivot")) return "pivot";
+  if (message.includes("merge")) return "merge";
+  if (message.includes("visit") || message.includes("check") || message.includes("read")) return "visit";
+  if (message.includes("push")) return "push";
+  if (message.includes("pop")) return "pop";
+  if (message.includes("enqueue")) return "enqueue";
+  if (message.includes("dequeue")) return "dequeue";
+  if (message.includes("insert")) return "insert";
+  if (message.includes("delete") || message.includes("remove")) return "delete";
+  if (message.includes("complete") || message.includes("finished")) return "complete";
+  return "step";
+}
+
+function getStepVariables(algorithm: string, step: VisualizationStep): Record<string, string | number | boolean | null> {
+  const result: Record<string, string | number | boolean | null> = {};
+  const message = step.message;
+  const active = step.activeIndices?.[0];
+  const compared = step.comparedIndices ?? [];
+
+  if (algorithm === "Bubble Sort" || algorithm === "Insertion Sort" || algorithm === "Selection Sort") {
+    result.i = active ?? null;
+    result.j = compared[0] ?? active ?? null;
+    if (compared.length > 1) {
+      result["arr[j]"] = step.array[compared[0]] ?? null;
+      result["arr[j+1]"] = step.array[compared[1]] ?? null;
+    }
+    result.swapped = /swap|no swaps|already sorted/i.test(message) ? message.includes("Swap") : null;
+  }
+
+  if (algorithm === "Binary Search" || algorithm === "Jump Search") {
+    result.low = step.lowIndex ?? step.searchRange?.[0] ?? null;
+    result.mid = step.midIndex ?? null;
+    result.high = step.highIndex ?? step.searchRange?.[1] ?? null;
+    result.target = step.message.match(/target\s+(-?\d+)/i)?.[1] ?? null;
+    result["arr[mid]"] = step.midIndex != null ? step.array[step.midIndex] ?? null : null;
+  }
+
+  if (algorithm === "Quick Sort") {
+    result.pivot = step.pivotIndex != null ? step.array[step.pivotIndex] ?? null : null;
+    result.low = step.searchRange?.[0] ?? null;
+    result.high = step.searchRange?.[1] ?? null;
+    result["partition index"] = step.pivotIndex ?? null;
+  }
+
+  if (algorithm === "Merge Sort") {
+    result.left = step.searchRange?.[0] ?? null;
+    result.right = step.searchRange?.[1] ?? null;
+    result.mid = step.searchRange ? Math.floor((step.searchRange[0] + step.searchRange[1]) / 2) : null;
+    result["temporary array"] = step.array.join(", ");
+  }
+
+  if (step.renderMode === "tree") {
+    result["current node"] = active != null ? step.nodeLabels?.[active] ?? step.array[active] ?? null : null;
+    result["recursion depth"] = step.recursionDepth ?? 0;
+  }
+
+  if (step.renderMode === "graph") {
+    result["current node"] = active != null ? step.nodeLabels?.[active] ?? step.array[active] ?? null : null;
+    result["visited set"] = step.sortedIndices?.join(", ") || "empty";
+    result.queue = step.nodeLabels && step.sortedIndices ? step.nodeLabels.filter((_, index) => !step.sortedIndices?.includes(index)).join(", ") : "empty";
+  }
+
+  if (active != null) result["active index"] = active;
+  if (step.searchRange) result["search range"] = `${step.searchRange[0]}..${step.searchRange[1]}`;
+  return result;
+}
+
+function getStepExplanation(algorithm: string, step: VisualizationStep): VisualizationStep["explanation"] {
+  const message = step.message;
+  const lower = message.toLowerCase();
+  if (step.comparedIndices?.length === 2) {
+    const [left, right] = step.comparedIndices;
+    const leftValue = step.array[left];
+    const rightValue = step.array[right];
+    return {
+      what: `Compare ${leftValue} at index ${left} with ${rightValue} at index ${right}.`,
+      why: `${leftValue} and ${rightValue} determine the next ${algorithm} operation.`,
+      involved: `Indices ${left} and ${right}; values ${leftValue} and ${rightValue}.`,
+      next: lower.includes("swap") ? "Apply the comparison result." : "Move to the next comparison or eliminate one search range.",
+    };
+  }
+  if (lower.includes("swap") || lower.includes("place")) {
+    return {
+      what: message,
+      why: "The values are out of their required order for this algorithm.",
+      involved: step.activeIndices?.length ? `Active indices: ${step.activeIndices.join(", ")}.` : "The current partition or adjacent values.",
+      next: "Continue until the current pass or partition is complete.",
+    };
+  }
+  if (lower.includes("found")) {
+    return {
+      what: message,
+      why: "The target matches the current element.",
+      involved: step.foundIndex != null ? `Found index: ${step.foundIndex}.` : "The matched value.",
+      next: "Stop the search and report the result.",
+    };
+  }
+  if (lower.includes("not found") || lower.includes("exhaust")) {
+    return {
+      what: message,
+      why: "No remaining element satisfies the search condition.",
+      involved: "The complete or remaining search range.",
+      next: "Finish the algorithm with a negative result.",
+    };
+  }
+  return {
+    what: message,
+    why: "This operation advances the algorithm's current state toward its final result.",
+    involved: step.activeIndices?.length ? `Active indices: ${step.activeIndices.join(", ")}.` : "The current algorithm state.",
+    next: "Continue to the next operation in the execution sequence.",
+  };
+}
+
 function enrichStepStatistics(steps: VisualizationStep[], algorithm: string): VisualizationStep[] {
   let comparisons = 0;
   let swaps = 0;
@@ -576,6 +704,10 @@ function enrichStepStatistics(steps: VisualizationStep[], algorithm: string): Vi
       }
     }
 
+    const variables = getStepVariables(algorithm, step);
+    const explanation = getStepExplanation(algorithm, step);
+    const operationId = getOperationId(algorithm, step);
+
     return {
       ...step,
       comparisons,
@@ -583,6 +715,9 @@ function enrichStepStatistics(steps: VisualizationStep[], algorithm: string): Vi
       writes,
       visited,
       recursionDepth,
+      variables,
+      explanation,
+      operationId,
     };
   });
 }
